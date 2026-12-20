@@ -1,0 +1,107 @@
+"""Run against an isolated empty test database only."""
+import os, secrets, re
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from pathlib import Path
+from cryptography.fernet import Fernet
+os.environ.update(DATABASE_URL=os.getenv('TEST_DATABASE_URL','sqlite://'),
+                  SECRET_KEY=secrets.token_hex(), PROFILE_KEY=Fernet.generate_key().decode(),
+                  LOCAL_HTTP='1')
+from app import app, db, User, Rental, Station, cipher, seed, export, Ticket, Event, now
+
+app.testing = True
+with app.app_context():
+    assert not db.inspect(db.engine).get_table_names()
+    print(db.engine.dialect.name)
+    app.test_cli_runner().invoke(args=["seed"],catch_exceptions=False)
+    assert Rental.query.count() == 5000
+    app.test_cli_runner().invoke(args=["export"],catch_exceptions=False)
+    print('seed', Rental.query.count())
+
+
+def get(c, path, status=200, snap=None):
+    r = c.get(path)
+    assert r.status_code == status
+    if snap and os.getenv('SNAP'):
+        save(snap, r)
+    return r.text
+
+
+def save(name, response):
+    html = re.sub('value="[^"]+"', 'value=""', response.text)
+    Path('../build/'+name+'.html').write_text(html.replace('/static/', '../project/static/'), encoding='utf8')
+
+
+def post(c, path, status=302, **values):
+    token = re.search('name="csrf_token" type="hidden" value="([^"]+)"', get(c, '/'))[1]
+    r = c.post(path, data=dict(values,csrf_token=token))
+    print(path, r.status_code)
+    assert r.status_code == status
+    return r
+
+
+a,b,m = [app.test_client() for i in range(3)]
+get(a, '/me', 403)
+assert a.post('/account/register').status_code == 400
+pwd = secrets.token_hex(12)
+for c,name in zip((a,b,m),('alpha','beta','manager')):
+    post(c, '/account/register', login=name,password=pwd)
+with app.app_context():
+    User.query.filter_by(login='manager').one().role='admin'
+    db.session.commit()
+get(a,'/',snap='map')
+post(a,'/phone',phone='+70000000000')
+with app.app_context():
+    u = User.query.filter_by(login='alpha').one()
+    assert b'+70000000000' not in u.phone and cipher.decrypt(u.phone)==b'+70000000000'
+    assert u.password!=pwd.encode()
+post(a,'/phone',phone='')
+post(a,'/rent/1')
+post(b,'/rent/1',409)
+post(a,'/rent/2',409)
+with app.app_context():
+    rid=Rental.query.filter_by(finish=None).one().id
+post(b,f'/return/{rid}',403)
+get(a,'/me',snap='profile')
+post(a,f'/return/{rid}')
+post(a,f'/return/{rid}',403)
+get(a,'/audit',403,'deny')
+post(a,'/rotate/1',403)
+post(m,'/switch/2')
+post(b,'/rent/5',409)
+post(m,'/switch/2')
+def rotate():
+    return re.search('id="token">([^<]+)',post(m,'/rotate/1',200).text)[1]
+def ping(t,s=1):
+    return b.post(f'/device/{s}',headers={'Authorization':'Bearer '+t}).status_code
+t=rotate()
+assert ping(t)==200 and ping(t,2)==401
+new=rotate()
+assert ping(t)==401 and ping(new)==200
+print('device 200 401 401 200')
+get(m,'/stats',snap='stats')
+get(m,'/audit',snap='audit')
+if os.environ['DATABASE_URL'].startswith('postgresql'):
+    barrier=Barrier(2)
+    def race(c):
+        with c.session_transaction() as s:
+            pass
+        token=re.search('name="csrf_token" type="hidden" value="([^"]+)"',get(c,'/'))[1]
+        barrier.wait()
+        return c.post('/rent/3',data={'csrf_token':token}).status_code
+    with ThreadPoolExecutor(2) as pool:
+        results=sorted(pool.map(race,[a,b]))
+    print('race', results)
+    assert results==[302,409]
+    with app.app_context():
+        assert Rental.query.filter_by(bank=3,finish=None).count()==1
+post(a,'/logout')
+get(a,'/me',403)
+post(a,'/account/login',login='alpha',password=pwd)
+with app.app_context():
+    Ticket.query.update({Ticket.expires:0})
+    db.session.commit()
+get(a,'/me',403)
+print('OK')
+
+

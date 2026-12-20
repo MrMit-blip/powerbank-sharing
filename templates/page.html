@@ -1,0 +1,24 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Контакт • прокат</title><link rel="stylesheet" href="/static/style.css">
+{% macro form(url) %}<form method="post" action="{{url}}"><input name="csrf_token" type="hidden" value="{{csrf_token()}}">{{caller()}}</form>{% endmacro %}
+<header><b>⚡ КОНТАКТ</b><a href="/">Станции</a>
+{% if g.user %}<a href="/me">{{g.user.login}}</a>
+{% if g.user.role!='client' %}<a href="/stats">Аналитика</a>{% endif %}
+{% if g.user.role=='admin' %}<a href="/audit">Журнал</a>{% endif %}
+{% call form('/logout') %}<button>Выйти</button>{% endcall %}{% endif %}</header>
+<main>
+{% if error %}<h1>{{error}} · {{ {400:'Проверьте поля и обновите форму',401:'Неверные данные входа',403:'Доступ запрещён',409:'Конфликт данных'}[error] }}</h1><p>Запрос отклонён. Событие зарегистрировано.</p><a href="/">Вернуться к станциям</a>
+{% elif token %}<h1>Новый токен станции</h1>Скопируйте сейчас. Повторный показ недоступен.<p id="token">{{token}}</p>
+{% elif events is defined %}<h1>Журнал событий</h1><p>Последние 50 операций · UTC</p>{% for e in events %}<article>{{e.at}} <b>{{e.action}}</b> Пользователь {{e.uid or '—'}}</article>{% endfor %}
+{% elif counts is defined %}<h1>Завершённые аренды</h1><a href="/stats">Все станции</a> {% for s in points %}<a href="?station={{s.id}}">{{s.name}}</a> {% endfor %}
+<h2>{{total}} выдач · {{avg}} мин в среднем</h2>{% for name,n in counts.items() %}<article><b>{{name}}</b><progress value="{{n}}" max="{{counts.values()|max}}"></progress>{{n}}</article>{% endfor %}
+{% elif history is defined %}<h1>Личный кабинет</h1>{% call form('/phone') %}<label>Телефон <input type="tel" name="phone" value="{{phone}}" placeholder="+7…"></label><button>Сохранить</button>{% endcall %}
+<p>Оставьте поле пустым и сохраните, чтобы удалить телефон.</p><h2>История аренды · UTC</h2>
+{% for r in history %}<article><b>Павербанк № {{r.bank}}</b>{{r.start}} — {{r.finish or 'в работе'}}{% if not r.finish %}{% call form('/return/'~r.id) %}<button>Вернуть</button>{% endcall %}{% endif %}</article>{% else %}<a href="/">Выбрать станцию</a>{% endfor %}
+{% else %}<h1>Карта станций</h1>
+{% if not g.user %}{% call form('/account/login') %}<input required name="login" placeholder="Логин"><input type="password" required name="password" placeholder="Пароль"><button>Войти</button><button formaction="/account/register">Регистрация</button>{% endcall %}<p>Логин от 3 до 32 знаков (a–z, 0–9, _, -). Пароль от 10 до 72 байт.</p>{% endif %}
+<div class="grid"><section><small>СХЕМА · УЧЕБНЫЙ ГОРОД</small>{% for s in stations %}<a class="pin p{{s.id}}" href="#s{{s.id}}">{{s.id}} · {{s.name}}</a>{% endfor %}</section>
+<div>{% for s in stations %}{% set items=free|selectattr('station','equalto',s.id)|list %}
+<article id="s{{s.id}}"><b>{{s.id}} · {{s.name}}</b>{{items|length ~ ' из 4' if s.enabled else 'Закрыто'}}
+{% if g.user and g.user.role=='client' and items and s.enabled %}{% call form('/rent/'~items[0].id) %}<button>Арендовать</button>{% endcall %}{% endif %}
+{% if g.user and g.user.role!='client' %}{% call form('/switch/'~s.id) %}<button>{{'Закрыть' if s.enabled else 'Открыть'}}</button>{% endcall %}{% endif %}
+{% if g.user and g.user.role=='admin' %}{% call form('/rotate/'~s.id) %}<button>Сменить токен</button>{% endcall %}{% endif %}</article>{% endfor %}</div></div>{% endif %}</main></html>

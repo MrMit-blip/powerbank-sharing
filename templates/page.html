@@ -30,7 +30,7 @@
   <path id="place2" d="M5 16V6q0-4 4-4h6q4 0 4 4v10q0 2-2 2H7q-2 0-2-2ZM5 11h14M5 6h14m-7 0v5m-4 4h1m6 0h1M8 18l-3 4m11-4 3 4"/>
   <path id="place3" d="m1 9 11-6 11 6-11 6zM5 12v5q7 6 14 0v-5M22 10v7"/>
   <path id="place4" d="m9 2-6 9h3l-5 7h16l-5-7h3zM9 18v4m9-16 4 7h-2l3 5h-3m-2 0v4"/>
-  <path id="place5" d="M12 6Q7 3 2 4v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15"/>
+  <path id="place5" d="M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4"/>
   <path id="plus" d="M4 12h16M12 4v16"/><path id="minus" d="M4 12h16"/>
   <path id="reset" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
 </defs></svg>
@@ -73,7 +73,7 @@
 {% elif counts is defined %}
  <h1>Аналитика аренды</h1>
  <nav class="tabs"><a class="{{'active' if not sid}}" href="/stats">Все станции</a>
- {% for s in points %}<a class="{{'active' if sid==s.id}}" href="?station={{s.id}}">{{s.name}}</a>{% endfor %}</nav>
+ {% for s in points %}<a class="{{'active' if sid==s.id}}" href="?station={{s.id}}">{{s.title}}</a>{% endfor %}</nav>
  <div class="metrics">
  <section>Завершённые аренды<strong>{{'{:,}'.format(total).replace(',', ' ')}}</strong></section>
  <section>Среднее время<strong>{{(avg|string).replace('.', ',') ~ ' мин' if total else '—'}}</strong></section>
@@ -100,16 +100,19 @@
 {% else %}
  {% set available=stations|selectattr('enabled')|map(attribute='id')|list %}
  {% set stock=free|selectattr('station','in',available)|list|length %}
- <div class="intro"><div><h1>Карта станций</h1><p>Выберите точку на карте или в списке, чтобы взять павербанк.</p></div>
+ <div class="intro"><div><h1>Карта станций Курска</h1><p>Учебный проект. Пункты аренды у городских ориентиров условные.</p></div>
  <div class="summary">{{icon('bolt')}} Свободно устройств <strong>{{stock}}</strong></div></div>
  {% if active %}<a class="notice" href="/me">У вас в аренде павербанк № {{active.bank}}. Открыть кабинет →</a>{% endif %}
  <div class="layout {{'management' if role=='admin'}}">
-  <section class="city" aria-label="Схема учебного города">
-   <div class="viewport"><div class="canvas">
-    {% for s in stations %}
+  <section class="city" aria-label="Карта Курска">
+   <div class="viewport" tabindex="0" aria-label="Карта. Стрелки перемещают карту, плюс и минус меняют масштаб.">
+    <div class="tiles" aria-hidden="true"></div>
+    <div class="canvas">
+    {% for s in stations if s.id in locations %}
+     {% set title, address, lat, lon = locations[s.id] %}
      {% set num=free|selectattr('station','equalto',s.id)|list|length %}
-     <a class="pin p{{s.id}} {{'offline' if not s.enabled or not num}}" href="#s{{s.id}}" data-id="{{s.id}}" aria-label="{{s.name}}, {{num if s.enabled else 'закрыто'}}">
-      <span>{{icon('bolt')}}{{num if s.enabled else '×'}}</span><b>{{s.name}}</b>
+     <a class="pin p{{s.id}} {{'offline' if not s.enabled or not num}}" href="#s{{s.id}}" data-lat="{{lat}}" data-lon="{{lon}}" title="{{title}} · {{address}}" data-id="{{s.id}}" aria-label="{{s.title}}, {{num if s.enabled else 'закрыто'}}">
+      <span>{{icon('bolt')}}{{num if s.enabled else '×'}}</span><b>{{s.title}}</b>
      </a>
     {% endfor %}
    </div></div>
@@ -118,26 +121,28 @@
     <button aria-label="Отдалить" data-zoom="-1">{{icon('minus')}}</button>
     <button aria-label="Показать всю карту" data-zoom="0">{{icon('reset')}}</button>
    </div>
-   <small>Схема учебного города</small>
+   <div id="map-status" role="status">Загрузка карты…</div>
+   <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
   </section>
   <section class="panel list">
    <div class="listtop"><h2>Станции <span id="amount">{{stations|length}}</span></h2>
     <label class="filter"><input type="checkbox" id="only">Только доступные</label></div>
-   <label class="find">{{icon('search')}}<input id="query" type="search" placeholder="Найти станцию" aria-label="Найти станцию"></label>
+   <label class="find">{{icon('search')}}<input id="query" type="search" placeholder="Поиск по названию или адресу" aria-label="Поиск по названию или адресу"></label>
    {% for s in stations %}
     {% set items=free|selectattr('station','equalto',s.id)|list %}
     {% set ready=s.enabled and items %}
-    <article id="s{{s.id}}" data-id="{{s.id}}" data-name="{{s.name}}" class="station {{'offline' if not ready}}">
-     <button class="place" aria-label="На карте — {{s.name}}">{{icon('place'~s.id)}}</button>
-     <div class="details"><b>{{s.name}}</b>
+    {% set address=locations[s.id][1] if s.id in locations else "" %}
+    <article id="s{{s.id}}" data-id="{{s.id}}" data-name="{{s.title}} {{address}}" class="station {{'offline' if not ready}}">
+     <button class="place" aria-label="На карте — {{s.title}}">{{icon('place'~s.id)}}</button>
+     <div class="details"><b>{{s.title}}</b><small>{{address}}</small>
       <span><i class="battery level{{items|length if s.enabled else 0}}"></i>{{items|length ~ ' из 4 свободно' if s.enabled else 'Закрыто'}}</span></div>
      {% if staff %}
       {% call form('/switch/'~s.id) %}<button>{{'Закрыть' if s.enabled else 'Открыть'}}</button>{% endcall %}
-      {% if role=='admin' %}{% call form('/rotate/'~s.id) %}<button class="outline rotate" aria-label="Сменить токен станции {{s.name}}">Сменить токен</button>{% endcall %}{% endif %}
+      {% if role=='admin' %}{% call form('/rotate/'~s.id) %}<button class="outline rotate" aria-label="Сменить токен станции {{s.title}}">Сменить токен</button>{% endcall %}{% endif %}
      {% elif active %}<a href="/me" class="btn outline">К аренде</a>
      {% elif not ready %}<button disabled>Недоступно</button>
      {% elif g.user %}{% call form('/rent/'~items[0].id) %}<button>Арендовать</button>{% endcall %}
-     {% else %}<button data-auth="login" data-place="{{s.name}}">Арендовать</button>{% endif %}
+     {% else %}<button data-auth="login" data-place="{{s.title}}">Арендовать</button>{% endif %}
     </article>
    {% endfor %}
    <p id="empty" hidden>Станций не найдено. Измените запрос или снимите фильтр.</p>

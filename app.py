@@ -49,11 +49,25 @@ class Ticket(db.Model):
     expires = db.Column(db.Integer, nullable=False)
 
 
+# Учебные точки в Курске. Ключи соответствуют постоянным номерам станций.
+KURSK = {
+    1: ('Красная площадь', 'Центральный округ', 51.730748, 36.192808),
+    2: ('ЖД вокзал', 'Привокзальная пл., 1', 51.750481, 36.226993),
+    3: ('ЮЗГУ', 'ул. 50 лет Октября, 94', 51.738439, 36.148308),
+    4: ('Парк «Бородино»', 'Парк Героев Гражданской войны', 51.745000, 36.189167),
+    5: ('ТЦ «Европа»', 'ул. Карла Маркса, 10', 51.750444, 36.192200),
+}
+
+
 class Station(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(50), unique=True, nullable=False)
     enabled = db.Column(db.Boolean, default=True, nullable=False)
     fingerprint = db.Column(db.String(64))
+
+    @property
+    def title(self):
+        return KURSK[self.id][0] if self.id in KURSK else self.name
 
 
 class Bank(db.Model):
@@ -123,7 +137,8 @@ def failure(error):
 def protect(response):
     response.headers['Cache-Control'] = 'no-store'
     response.headers['Content-Security-Policy'] = (
-        "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org; "
+        "frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
 
@@ -134,7 +149,7 @@ def home():
     free = Bank.query.filter(~Bank.id.in_(taken)).order_by(Bank.id).all()
     active = Rental.query.filter_by(uid=g.user.id, finish=None).first() if g.user else None
     return render_template('page.html', stations=Station.query.order_by(Station.id).all(),
-                           free=free, active=active)
+                           free=free, active=active, locations=KURSK)
 
 
 @app.post('/account/<mode>')
@@ -268,13 +283,13 @@ def stats():
 
 
 def rentals(sid=None):
-    query = db.session.query(Rental, Station.name).join(
+    query = db.session.query(Rental, Station).join(
         Bank, Rental.bank == Bank.id).join(Station, Bank.station == Station.id
         ).filter(Rental.finish.is_not(None))
     if sid is not None:
         query = query.filter(Station.id == sid)
-    return [(r.start.date(), name, int((r.finish-r.start).total_seconds()//60))
-            for r, name in query.order_by(Rental.id)]
+    return [(r.start.date(), station.title, int((r.finish-r.start).total_seconds()//60))
+            for r, station in query.order_by(Rental.id)]
 
 
 @app.cli.command('seed')
@@ -284,7 +299,7 @@ def seed():
     if Station.query.first() or User.query.first():
         raise SystemExit('Нужна пустая база')
     rng = random.Random(51)
-    for name in ['Площадь', 'Вокзал', 'Кампус', 'Парк', 'Библиотека']:
+    for name, *_ in KURSK.values():
         db.session.add(Station(name=name))
     db.session.flush()
     for i in range(20):

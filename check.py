@@ -43,7 +43,10 @@ def post(c, path, status=302, **values):
 a,b,m = [app.test_client() for i in range(3)]
 guest = get(a, '/')
 assert 'id="auth"' in guest and guest.count('class="pin ') == 5
-for asset in ('style.css', 'city.svg', 'ui.js'):
+assert guest.count('data-lat=') == guest.count('data-lon=') == 5
+assert all(name in guest for name in ['Красная площадь','ЖД вокзал','ЮЗГУ','Бородино','Европа'])
+assert 'https://tile.openstreetmap.org' in a.get('/').headers['Content-Security-Policy']
+for asset in ('style.css', 'ui.js'):
     assert a.get('/static/' + asset).status_code == 200
 get(a, '/me', 403)
 assert a.post('/account/register').status_code == 400

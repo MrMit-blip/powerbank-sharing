@@ -97,6 +97,8 @@ dialog::backdrop{background:#08221fb3;backdrop-filter:blur(4px)}
 .close{position:absolute;right:20px;top:20px;box-shadow:none;background:var(--wash)}
 dialog h2{font-size:28px}
 dialog label,.contact label{display:block;font-weight:600;margin-top:20px}
+dialog .remember{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px}
+.remember input{width:18px;height:18px;margin:0;accent-color:var(--green);flex:none}
 label input:not([type=checkbox]){display:block;margin-top:6px;font-weight:400}
 dialog p,.contact p,.rental p{font-size:14px;margin-top:6px}
 dialog form button,.contact button{width:100%;margin-top:24px}

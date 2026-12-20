@@ -20,6 +20,8 @@ app.config.update(SECRET_KEY=os.environ['SECRET_KEY'],
     SQLALCHEMY_DATABASE_URI=os.environ['DATABASE_URL'],
     SESSION_COOKIE_SECURE=os.getenv('LOCAL_HTTP') != '1',
     SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+    SESSION_REFRESH_EACH_REQUEST=False,
     MAX_CONTENT_LENGTH=16384)
 cipher = Fernet(os.environ['PROFILE_KEY'].encode())
 db = SQLAlchemy(app)
@@ -104,6 +106,8 @@ def identify():
         ticket = db.session.get(Ticket, digest(session['sid']))
         if ticket and ticket.expires > time.time():
             g.user = db.session.get(User, ticket.uid)
+        else:
+            session.clear()
 
 
 def require(*roles):
@@ -171,10 +175,12 @@ def account(mode):
     if 'sid' in session:
         Ticket.query.filter_by(key=digest(session['sid'])).delete()
     session.clear()
+    session.permanent = request.form.get('remember') == '1'
+    lifetime = app.permanent_session_lifetime if session.permanent else timedelta(hours=1)
     session['sid'] = secrets.token_urlsafe(32)
     g.user = user
     db.session.add(Ticket(key=digest(session['sid']), uid=user.id,
-                          expires=int(time.time()) + 3600))
+                          expires=int(time.time() + lifetime.total_seconds())))
     record(mode)
     return redirect('/me')
 

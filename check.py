@@ -1,5 +1,6 @@
 """Run against an isolated empty test database only."""
 import csv, os, secrets, re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from pathlib import Path
@@ -118,6 +119,33 @@ if os.environ['DATABASE_URL'].startswith('postgresql'):
 post(a,'/logout')
 get(a,'/me',403)
 post(a,'/account/login',login='alpha',password=pwd)
+cookie_name = app.config['SESSION_COOKIE_NAME']
+assert a.get_cookie(cookie_name).expires is None
+with app.app_context():
+    uid = User.query.filter_by(login='alpha').one().id
+    assert 3590 <= Ticket.query.filter_by(uid=uid).one().expires - time.time() <= 3600
+
+# Закрытие браузера оставляет только постоянные cookie.
+for mode, login in [('login', 'alpha'), ('register', 'remember_test')]:
+    client = app.test_client()
+    assert 'name="remember"' in get(client, '/')
+    post(client, '/account/'+mode, login=login, password=pwd, remember='1')
+    get(client, '/me')
+    cookie = client.get_cookie(cookie_name)
+    assert cookie.http_only and cookie.same_site == 'Lax'
+    assert abs(cookie.expires.timestamp() - time.time() - 30*86400) < 10
+    with app.app_context():
+        uid = User.query.filter_by(login=login).one().id
+        ticket = Ticket.query.filter_by(uid=uid).order_by(Ticket.expires.desc()).first()
+        assert abs(ticket.expires - cookie.expires.timestamp()) < 2
+    reopened = app.test_client()
+    reopened.set_cookie(cookie_name, cookie.value)
+    assert login in get(reopened, '/me')
+    post(reopened, '/logout')
+    assert reopened.get_cookie(cookie_name) is None
+    get(client, '/me', 403)
+print('remember: login, registration, restore, logout OK')
+post(a,'/account/login',login='alpha',password=pwd,remember='1')
 with app.app_context():
     Ticket.query.update({Ticket.expires:0})
     db.session.commit()

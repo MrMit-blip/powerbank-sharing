@@ -41,6 +41,10 @@ def post(c, path, status=302, **values):
 
 
 a,b,m = [app.test_client() for i in range(3)]
+guest = get(a, '/')
+assert 'id="auth"' in guest and guest.count('class="pin ') == 5
+for asset in ('style.css', 'city.svg', 'ui.js'):
+    assert a.get('/static/' + asset).status_code == 200
 get(a, '/me', 403)
 assert a.post('/account/register').status_code == 400
 pwd = secrets.token_hex(12)
@@ -57,6 +61,8 @@ with app.app_context():
     assert u.password!=pwd.encode()
 post(a,'/phone',phone='')
 post(a,'/rent/1')
+assert 'href="/me">У вас в аренде' in get(a, '/')
+assert 'action="/rent/' not in get(a, '/')
 post(b,'/rent/1',409)
 post(a,'/rent/2',409)
 with app.app_context():
@@ -64,6 +70,7 @@ with app.app_context():
 post(b,f'/return/{rid}',403)
 get(a,'/me',snap='profile')
 post(a,f'/return/{rid}')
+assert 'action="/rent/1"' in get(a, '/')
 post(a,f'/return/{rid}',403)
 get(a,'/audit',403,'deny')
 post(a,'/rotate/1',403)

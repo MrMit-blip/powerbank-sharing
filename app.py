@@ -132,8 +132,9 @@ def protect(response):
 def home():
     taken = db.select(Rental.bank).where(Rental.finish.is_(None))
     free = Bank.query.filter(~Bank.id.in_(taken)).order_by(Bank.id).all()
+    active = Rental.query.filter_by(uid=g.user.id, finish=None).first() if g.user else None
     return render_template('page.html', stations=Station.query.order_by(Station.id).all(),
-                           free=free)
+                           free=free, active=active)
 
 
 @app.post('/account/<mode>')

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="600" viewBox="0 0 850 600" preserveAspectRatio="none">
+<defs>
+ <pattern id="blocks" width="178" height="146" patternUnits="userSpaceOnUse" patternTransform="rotate(-17)">
+  <rect width="178" height="146" fill="#e9e9df"/>
+  <path d="M0 0H178V146H0Z M102 0V146M0 66H102M102 95H178" stroke="#fcfcf7" fill="none" stroke-width="7"/>
+  <g fill="#d9dbcf">
+   <path d="M13 14h76v14H28v24H13ZM45 38H90V53H45Z M115 13H164V80H151V27H115Z M119 43H134V78H119Z"/>
+   <rect x="14" y="81" width="24" height="49" rx="4"/><rect x="48" y="80" width="42" height="18" rx="4"/>
+   <path d="M48 109H90V131H48ZM116 108H164V133H116Z"/>
+  </g>
+  <g fill="#bbd9b8"><circle cx="37" cy="35" r="5"/><circle cx="141" cy="36" r="5"/><circle cx="42" cy="104" r="4"/></g>
+ </pattern>
+ <pattern id="trees" width="42" height="36" patternUnits="userSpaceOnUse">
+  <rect width="42" height="36" fill="#c3e3b2"/><circle cx="11" cy="9" r="6" fill="#afd59f"/><circle cx="33" cy="28" r="5" fill="#b3dba4"/>
+ </pattern>
+ <path id="river" d="M-50 229C122 164 160 382 315 377S513 301 617 360 726 522 917 481"/>
+ <path id="roads" d="M-40 101L914 -190M-40 350L903 61M-30 591L860 319M242 660L900 458M-20 1L186 650M223 -35L454 660M492 -67L724 669M753 -53L937 552"/>
+ <path id="avenue" d="M-36 480L320 257Q395 210 493 219L902 253M118 -40L318 254L543 650"/>
+</defs>
+<rect width="850" height="600" fill="url(#blocks)"/>
+<path d="M505 0H766L797 95 560 173Z M0 397L91 368 124 478 14 517Z M331 605L474 553 490 600Z M773 283L850 260V449Z" fill="url(#trees)"/>
+<path d="M516 9Q716 77 722 0M534 112L722 0M523 49L744 92 788 49M16 485L82 381" stroke="white" fill="none" stroke-width="5"/>
+<use href="#river" fill="none" stroke="#b6d8ad" stroke-width="96"/>
+<use href="#river" fill="none" stroke="#fafaf3" stroke-width="75"/>
+<use href="#river" fill="none" stroke="#9cd2e2" stroke-width="61"/>
+<use href="#roads" fill="none" stroke="#d6dace" stroke-width="19"/>
+<use href="#roads" fill="none" stroke="white" stroke-width="15"/>
+<use href="#avenue" fill="none" stroke="#d4d7cb" stroke-width="27"/>
+<use href="#avenue" fill="none" stroke="#fffdf3" stroke-width="22"/>
+<use href="#avenue" fill="none" stroke="#ebdfbb" stroke-width="2"/>
+<circle cx="318" cy="256" r="32" fill="#fffdf3"/><circle cx="318" cy="256" r="19" fill="#b6d9a5"/>
+<path d="M-30 562L305 466 594 659" stroke="#b3bdb5" stroke-width="7" fill="none"/>
+<path d="M-30 562L305 466 594 659" stroke="white" stroke-width="4" stroke-dasharray="7 3" fill="none"/>
+<g font-family="Arial,sans-serif" font-size="13" fill="#77847b" text-anchor="middle" letter-spacing=".8">
+ <text transform="translate(378 87) rotate(-17)">ул. Садовая</text>
+ <text transform="translate(567 231) rotate(5)">Центральный проспект</text>
+ <text transform="translate(260 337) rotate(28)" fill="#457f94">р. Светлая</text>
+ <text transform="translate(402 469) rotate(-17)">ул. Мира</text>
+ <text transform="translate(76 260) rotate(72)">ул. Лесная</text>
+ <text transform="translate(636 545) rotate(-17)">ул. Южная</text>
+</g></svg>

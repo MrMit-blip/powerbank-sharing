@@ -1,5 +1,5 @@
 """Run against an isolated empty test database only."""
-import os, secrets, re
+import csv, os, secrets, re
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from pathlib import Path
@@ -16,6 +16,16 @@ with app.app_context():
     app.test_cli_runner().invoke(args=["seed"],catch_exceptions=False)
     assert Rental.query.count() == 5000
     app.test_cli_runner().invoke(args=["export"],catch_exceptions=False)
+    exports = []
+    for filename, delimiter in [('datalens.csv', ','), ('excel.csv', ';')]:
+        assert Path(filename).read_bytes().startswith(b'\xef\xbb\xbf')
+        with open(filename, encoding='utf-8-sig', newline='') as stream:
+            rows = list(csv.reader(stream, delimiter=delimiter))
+        assert len(rows) == 5001 and all(len(row) == 3 for row in rows)
+        assert {row[1] for row in rows[1:]} == {
+            'Красная площадь', 'ЖД вокзал', 'ЮЗГУ', 'Парк «Бородино»', 'ТЦ «Европа»'}
+        exports.append(rows[1:])
+    assert exports[0] == exports[1]
     print('seed', Rental.query.count())
 
 

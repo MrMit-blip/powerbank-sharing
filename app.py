@@ -317,10 +317,15 @@ def seed():
 
 @app.cli.command('export')
 def export():
-    with open('datalens.csv', 'w', newline='', encoding='utf-8') as stream:
-        writer = csv.writer(stream)
-        writer.writerow(['day', 'station', 'minutes'])
-        writer.writerows(rentals())
+    rows = rentals()
+    for path, separator, headers in [
+        ('datalens.csv', ',', ['day', 'station', 'minutes']),
+        ('excel.csv', ';', ['Дата', 'Станция', 'Длительность, мин']),
+    ]:
+        with open(path, 'w', newline='', encoding='utf-8-sig') as stream:
+            writer = csv.writer(stream, delimiter=separator)
+            writer.writerow(headers)
+            writer.writerows(rows)
 
 
 @app.cli.command('role')

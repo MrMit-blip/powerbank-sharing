@@ -4,4 +4,5 @@ instance/
 __pycache__/
 *.db
 datalens.csv
+excel.csv
 *.log

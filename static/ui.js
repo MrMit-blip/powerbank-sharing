@@ -3,6 +3,9 @@ const auth = $('#auth');
 if (auth) {
   function choose(mode, station) {
     const register = mode === 'register';
+    $('#registration').disabled = $('#registration').hidden = !register;
+    auth.querySelector('[name=password]').minLength = register ? 10 : 1;
+    auth.querySelector('form').dispatchEvent(new Event('validate-mode'));
     $('#dialog-title').textContent = register ? 'Регистрация' : 'Вход в Контакт';
     $('#reason').textContent = station ? 'Для аренды на станции «'+station+'» войдите в аккаунт.' : '';
     auth.querySelector('form').action = '/account/'+mode;
@@ -182,4 +185,18 @@ if ($('.city')) {
   });
   new ResizeObserver(fit).observe(view);
   fit();
+}
+for (const form of document.querySelectorAll('form')) {
+  const pw = form.querySelector('[name=password]');
+  const confirm = form.querySelector('[name=confirm]');
+  if (!pw || !confirm) continue;
+  function validate() {
+    const checked = !confirm.matches(':disabled');
+    const invalid = pw.value && (!pw.value.trim() || Array.from(pw.value).length < 10 ||
+                                  new TextEncoder().encode(pw.value).length > 72);
+    pw.setCustomValidity(checked && invalid ? 'От 10 символов, до 72 байт UTF-8.' : '');
+    confirm.setCustomValidity(checked && confirm.value !== pw.value ? 'Пароли не совпадают.' : '');
+  }
+  form.addEventListener('input', validate);
+  form.addEventListener('validate-mode', validate);
 }

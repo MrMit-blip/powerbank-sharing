@@ -42,7 +42,8 @@
   <nav>
    <a href="/" class="{{'current' if stations is defined}}">{{icon('map')}}Станции</a>
    {% if staff %}<a href="/stats" class="{{'current' if counts is defined}}">{{icon('chart')}}Аналитика</a>{% endif %}
-   {% if role=='admin' %}<a href="/audit" class="{{'current' if events is defined}}">{{icon('log')}}Журнал</a>{% endif %}
+   {% if role=='admin' %}<a href="/admin" class="{{'current' if users is defined or editing}}">{{icon('user')}}Управление</a>
+   <a href="/audit" class="{{'current' if events is defined}}">{{icon('log')}}Журнал</a>{% endif %}
   </nav>
   <div class="actions">
    {% if g.user %}
@@ -56,20 +57,55 @@
  </div>
 </header>
 <main class="wrap">
+{% macro pages(page) %}
+ <nav class="tabs">
+ {% if page.has_prev %}<a href="?page={{page.prev_num}}&amp;q={{search|default('')|urlencode}}">← Назад</a>{% endif %}
+ <span>Страница {{page.page}} из {{page.pages or 1}}</span>
+ {% if page.has_next %}<a href="?page={{page.next_num}}&amp;q={{search|default('')|urlencode}}">Далее →</a>{% endif %}
+ </nav>
+{% endmacro %}
+{% for msg in get_flashed_messages() %}<p class="notice" role="status">{{msg}}</p>{% endfor %}
 {% if error %}
  <section class="panel message"><small>Ошибка {{error}}</small>
  <h1>{{ {400:'Проверьте данные формы',401:'Неверный логин или пароль',403:'Доступ запрещён',409:'Не удалось сохранить изменения'}[error] }}</h1>
- <p>{{ {400:'Обновите страницу и проверьте формат введённых данных.',401:'Повторите вход с данными, указанными при регистрации.',403:'Для этого действия недостаточно прав или аренда уже завершена.',409:'Для аренды проверьте наличие устройств и активные аренды в кабинете. При регистрации выберите другой логин.'}[error] }}</p>
+ <p>{{ detail or {400:'Обновите страницу и проверьте формат введённых данных.',401:'Проверьте логин и текущий пароль.',403:'Для этого действия недостаточно прав или аренда уже завершена.',409:'Проверьте, свободен ли логин. Для аренды проверьте наличие устройств и активные аренды в кабинете.'}[error] }}</p>
  <a class="btn" href="/">Вернуться к станциям</a></section>
 {% elif token %}
  <section class="panel message"><h1>Новый токен станции</h1><p>Скопируйте ключ сейчас. Повторный показ недоступен.</p>
  <p id="token">{{token}}</p><a class="btn" href="/">К станциям</a></section>
-{% elif events is defined %}
- <h1>Журнал событий</h1><p>Последние 50 операций · Время UTC</p>
+{% elif users is defined %}
+ <div class="intro"><h1>Пользователи</h1><a class="btn lime" href="/admin/new">{{icon('plus')}}Добавить пользователя</a></div>
  <section class="panel rows">
- <div class="event head"><b>Дата и время</b><b>Действие</b><b>ID</b></div>
- {% for e in events %}<div class="event"><time>{{e.at}}</time><div><span class="tag {{'warn' if e.action[0].isdigit()}}">{{e.action}}</span></div><b>{{e.uid or '—'}}</b></div>{% endfor %}
+  <form class="lookup" method="get" action="/admin"><input type="search" name="q" maxlength="32" aria-label="Логин" placeholder="Поиск по логину" value="{{search}}"><button>Найти</button></form>
+  <div class="person head"><b>ID</b><b>Логин</b><b>Роль</b><b>Действие</b></div>
+  {% for u in users.items %}
+  <div class="person"><span>{{u.id}}</span><b>{{u.login}}{{' (вы)' if u.id==g.user.id}}</b>
+   <div><span class="tag">{{roles[u.role]}}</span></div><a class="btn outline" href="/admin/edit/{{u.id}}">Изменить</a></div>
+  {% else %}<p>Ничего не найдено.</p>{% endfor %}
+  {{pages(users)}}
  </section>
+{% elif editing %}
+ <section class="panel editor"><a href="/admin">← Пользователи</a>
+ <h2>{{'Пользователь № ' ~ target.id if target else 'Новый пользователь'}}</h2>
+ {% call form(request.path) %}
+  <label>Логин<input name="login" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_\-]{3,32}" value="{{target.login if target else ''}}" autocomplete="off"></label>
+  <p>Латинские буквы, цифры, дефис и подчёркивание. От 3 до 32 знаков.</p>
+  <label>Телефон<input type="tel" name="phone" pattern="[+]?[0-9]{10,15}" maxlength="16" placeholder="+7…" value="{{phone}}" autocomplete="off"></label>
+  <label>Роль<select name="role" required>{% for key,name in roles.items() %}<option value="{{key}}" {{'selected' if target and target.role==key}}>{{name}}</option>{% endfor %}</select></label>
+  {% if not target or target.id != g.user.id %}
+   <label>Новый пароль<input type="password" name="password" autocomplete="new-password" minlength="10" maxlength="72" {{'required' if not target}}></label>
+   <label>Повторите новый пароль<input type="password" name="confirm" autocomplete="new-password" {{'required' if not target}}></label>
+   <p>От 10 символов, до 72 байт UTF-8. {% if target %}Оставьте оба поля пустыми, чтобы сохранить пароль.{% endif %}</p>
+  {% endif %}
+  <label>Ваш пароль администратора<input type="password" name="current" required autocomplete="current-password"></label>
+  <button class="lime">Сохранить пользователя</button>
+ {% endcall %}</section>
+{% elif events is defined %}
+ <h1>Журнал событий</h1><p>Всего событий — {{log_page.total}} · Время UTC</p>
+ <section class="panel rows">
+ <div class="event head"><b>Дата и время</b><b>Действие</b><b>Кто (ID)</b></div>
+ {% for e in events %}<div class="event"><time>{{e.at}}</time><div><span class="tag {{'warn' if e.action[0].isdigit()}}">{{e.action}}</span></div><b>{{e.uid or '—'}}</b></div>{% endfor %}
+ {{pages(log_page)}}</section>
 {% elif counts is defined %}
  <h1>Аналитика аренды</h1>
  <nav class="tabs"><a class="{{'active' if not sid}}" href="/stats">Все станции</a>
@@ -94,8 +130,16 @@
  {% else %}<p>Здесь появятся ваши аренды.</p>{% endfor %}
  <a class="btn lime" href="/">Выбрать станцию</a></section>
  <section class="panel contact"><h2>{{icon('user')}} {{g.user.login}}</h2>
- {% call form('/phone') %}<label>Телефон<input type="tel" name="phone" value="{{phone}}" placeholder="+7…" autocomplete="tel"></label>
- <p>Чтобы удалить номер, очистите поле и сохраните изменения.</p><button>Сохранить</button>{% endcall %}</section>
+ {% call form('/phone') %}<label>Телефон<input type="tel" name="phone" pattern="[+]?[0-9]{10,15}" maxlength="16" value="{{phone}}" placeholder="+7…" autocomplete="tel"></label>
+ <p>От 10 до 15 цифр. Чтобы удалить номер, очистите поле.</p><button>Сохранить</button>{% endcall %}
+ <details><summary>Изменить пароль</summary>
+ {% call form('/password') %}
+ <label>Текущий пароль<input name="current" type="password" autocomplete="current-password" required></label>
+ <label>Новый пароль<input name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password" required></label>
+ <label>Повторите пароль<input name="confirm" type="password" autocomplete="new-password" required></label>
+ <p>От 10 символов, до 72 байт UTF-8. После сохранения войдите заново.</p>
+ <button>Изменить пароль</button>
+ {% endcall %}</details></section>
  </div>
 {% else %}
  {% set available=stations|selectattr('enabled')|map(attribute='id')|list %}
@@ -158,7 +202,12 @@
   <label>Логин<input required name="login" autocomplete="username" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_\-]{3,32}" placeholder="Например, alex_51"></label>
   <p>От 3 до 32 знаков. Латинские буквы, цифры, дефис и подчёркивание.</p>
   <label>Пароль<input type="password" required name="password" autocomplete="current-password"></label>
-  <p>От 10 до 72 байт. Для простоты используйте от 10 латинских букв и цифр.</p>
+  <fieldset id="registration" hidden disabled>
+   <p>От 10 символов, до 72 байт UTF-8.</p>
+   <label>Повторите пароль<input required name="confirm" type="password" autocomplete="new-password"></label>
+   <label>Телефон (необязательно)<input type="tel" name="phone" pattern="[+]?[0-9]{10,15}" maxlength="16" autocomplete="tel" placeholder="+7…"></label>
+   <p>От 10 до 15 цифр без пробелов. В начале допустим знак +.</p>
+  </fieldset>
   <label class="remember"><input type="checkbox" name="remember" value="1">Запомнить меня на 30 дней</label>
   <p>Только для личного устройства. Кнопка «Выйти» отменит запоминание.</p>
   <button class="lime" id="submit-auth">Войти</button>

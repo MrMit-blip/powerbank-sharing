@@ -44,6 +44,8 @@ def save(name, response):
 
 
 def post(c, path, status=302, **values):
+    if path == '/account/register':
+        values.setdefault('confirm', values.get('password'))
     token = re.search('name="csrf_token" type="hidden" value="([^"]+)"', get(c, '/'))[1]
     r = c.post(path, data=dict(values,csrf_token=token))
     print(path, r.status_code)
@@ -65,8 +67,43 @@ pwd = secrets.token_hex(12)
 for c,name in zip((a,b,m),('alpha','beta','manager')):
     post(c, '/account/register', login=name,password=pwd)
 with app.app_context():
-    User.query.filter_by(login='manager').one().role='admin'
-    db.session.commit()
+    result = app.test_cli_runner().invoke(args=['init-admin'], input=pwd+'\n'+pwd+'\n')
+    assert result.exit_code == 0 and User.query.filter_by(role='admin').count() == 1
+    assert app.test_cli_runner().invoke(args=['init-admin']).exit_code == 0
+post(m,'/account/login',login='admin',password=pwd)
+get(a,'/admin',403)
+for bad in [dict(login='a'), dict(login='not valid'), dict(phone='abcd'), dict(role='admin'),
+            dict(password='123'), dict(password='я'*37), dict(confirm='wrong'), dict(remember='2')]:
+    post(app.test_client(), '/account/register', 400, **dict({'login':'testnew','password':pwd}, **bad))
+post(a, '/phone', 400, phone='1.5')
+get(m, '/stats?station=text',400)
+post(m,'/admin/new',login='operator',password=pwd,confirm=pwd,current=pwd,phone='',role='staff')
+get(m,'/admin',snap='admin')
+with app.app_context():
+    uid=User.query.filter_by(login='operator').one().id
+    admin_id=User.query.filter_by(login='admin').one().id
+edit=f'/admin/edit/{uid}'
+get(m,edit)
+post(m,f'/admin/edit/{admin_id}',400,role='client',current=pwd,login='admin',phone='')
+operator=app.test_client()
+post(operator,'/account/login',login='operator',password=pwd)
+get(operator,'/admin',403)
+get(operator,'/stats')
+newpwd=secrets.token_hex(14)
+changed=dict(login='operator2',role='client',phone='+70000000001',password=newpwd,confirm=newpwd,current=pwd)
+post(m,edit,400,**dict(changed,role='unknown'))
+post(m,edit,409,**dict(changed,login='alpha'))
+post(m,edit,**changed)
+get(operator,'/me',403)
+post(operator,'/account/login',401,login='operator2',password=pwd)
+post(operator,'/account/login',login='operator2',password=newpwd)
+assert '+70000000001' in get(operator,'/me')
+post(operator,'/password',401,current=pwd,password=pwd,confirm=pwd)
+post(operator,'/password',current=newpwd,password=pwd,confirm=pwd)
+get(operator,'/me',403)
+post(operator,'/account/login',login='operator2',password=pwd)
+with app.app_context():
+    assert all(pwd not in e.action and newpwd not in e.action and '70000000001' not in e.action for e in Event.query.all())
 get(a,'/',snap='map')
 post(a,'/phone',phone='+70000000000')
 with app.app_context():
@@ -151,5 +188,3 @@ with app.app_context():
     db.session.commit()
 get(a,'/me',403)
 print('OK')
-
-

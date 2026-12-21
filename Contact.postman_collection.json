@@ -1,0 +1,839 @@
+{
+  "info": {
+    "name": "Контакт | проверка учебного стенда",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Только для отдельной тестовой базы. Сначала запустите postman_demo.py, задайте adminPassword в локальном окружении. Запускайте всю коллекцию с выключенным Follow redirects."
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:5051"
+    }
+  ],
+  "item": [
+    {
+      "name": "Карта Курска",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"ЮЗГУ\"); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);",
+              "const id=pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\");",
+              "pm.collectionVariables.set(\"client\",\"client_\"+id.slice(0,10));",
+              "pm.collectionVariables.set(\"employee\",\"staff_\"+id.slice(0,10));",
+              "pm.collectionVariables.set(\"pw\",id);",
+              "pm.collectionVariables.set(\"pw2\",pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Телефон с буквами",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/account/register",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "login",
+              "value": "{{client}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{pw}}",
+              "type": "text"
+            },
+            {
+              "key": "confirm",
+              "value": "{{pw}}",
+              "type": "text"
+            },
+            {
+              "key": "phone",
+              "value": "номер",
+              "type": "text"
+            },
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Несовпадение паролей",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/account/register",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "login",
+              "value": "{{client}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{pw}}",
+              "type": "text"
+            },
+            {
+              "key": "confirm",
+              "value": "{{pw2}}",
+              "type": "text"
+            },
+            {
+              "key": "phone",
+              "value": "+70000000001",
+              "type": "text"
+            },
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Регистрация клиента",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/account/register",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "login",
+              "value": "{{client}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{pw}}",
+              "type": "text"
+            },
+            {
+              "key": "confirm",
+              "value": "{{pw}}",
+              "type": "text"
+            },
+            {
+              "key": "phone",
+              "value": "+70000000001",
+              "type": "text"
+            },
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Кабинет",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/me"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"Личный кабинет\"); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Доступ клиента к панели",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/admin"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Смена пароля",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/password",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "current",
+              "value": "{{pw}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{pw2}}",
+              "type": "text"
+            },
+            {
+              "key": "confirm",
+              "value": "{{pw2}}",
+              "type": "text"
+            },
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Отзыв сеанса",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/me"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Форма входа",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Повторный вход",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/account/login",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "login",
+              "value": "{{client}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{pw2}}",
+              "type": "text"
+            },
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Выбор станции",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Выдача",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/rent/1",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Активная аренда",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/me"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"Вернуть\"); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);",
+              "pm.collectionVariables.set(\"rid\",pm.response.text().match(/action=\"\\/return\\/(\\d+)\"/)[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Возврат",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/return/{{rid}}",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Выход",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/logout",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Новый сеанс",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Вход администратора",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/account/login",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "login",
+              "value": "admin",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{adminPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Панель управления",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/admin"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"Добавить пользователя\"); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Создание сотрудника",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/admin/new",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "login",
+              "value": "{{employee}}",
+              "type": "text"
+            },
+            {
+              "key": "role",
+              "value": "staff",
+              "type": "text"
+            },
+            {
+              "key": "phone",
+              "value": "",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{pw}}",
+              "type": "text"
+            },
+            {
+              "key": "confirm",
+              "value": "{{pw}}",
+              "type": "text"
+            },
+            {
+              "key": "current",
+              "value": "{{adminPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Поиск по логину",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/admin?q={{employee}}"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"Сотрудник\"); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);",
+              "pm.collectionVariables.set(\"uid\",pm.response.text().match(/href=\"\\/admin\\/edit\\/(\\d+)\"/)[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Изменение данных",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/admin/edit/{{uid}}",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "login",
+              "value": "{{employee}}",
+              "type": "text"
+            },
+            {
+              "key": "role",
+              "value": "client",
+              "type": "text"
+            },
+            {
+              "key": "phone",
+              "value": "+70000000002",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "",
+              "type": "text"
+            },
+            {
+              "key": "confirm",
+              "value": "",
+              "type": "text"
+            },
+            {
+              "key": "current",
+              "value": "{{adminPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Запись в журнале",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/audit"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"user edit\"); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Статистика",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/stats"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"Красная площадь\"); });",
+              "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
+              "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
+              "if(token) pm.collectionVariables.set(\"csrf\",token[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Завершение проверки",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/logout",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 302\", function () { pm.response.to.have.status(302); });",
+              "[\"pw\",\"pw2\",\"client\",\"employee\",\"uid\",\"rid\",\"csrf\"].forEach(k=>pm.collectionVariables.unset(k));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import bcrypt
 from cryptography.fernet import Fernet
-from flask import Flask, abort, g, session, request, redirect, render_template
+from flask import Flask, abort, g, session, request, redirect, render_template, flash
+import click
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import CSRFProtect
 from sqlalchemy.exc import IntegrityError
@@ -115,6 +116,59 @@ def require(*roles):
         abort(403)
 
 
+ROLES = {'client': 'Клиент', 'staff': 'Сотрудник', 'admin': 'Администратор'}
+
+
+def invalid(message):
+    g.validation_error = message
+    abort(400)
+
+
+def fields(*allowed):
+    if request.files or set(request.form) - set(allowed) - {'csrf_token'}:
+        invalid('В форме есть недопустимые поля.')
+    if any(len(request.form.getlist(k)) != 1 for k in request.form):
+        invalid('Одно поле передано несколько раз.')
+
+
+def login_value(value):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{3,32}', value):
+        invalid('Логин должен содержать от 3 до 32 латинских букв, цифр, дефисов или подчёркиваний.')
+    return value.lower()
+
+
+def phone_value(value):
+    if not value:
+        return None
+    if not re.fullmatch(r'\+?[0-9]{10,15}', value):
+        invalid('Введите от 10 до 15 цифр без пробелов. В начале допустим знак +.')
+    return cipher.encrypt(value.encode())
+
+
+def good_password(value):
+    return (len(value) >= 10 and len(value.encode()) <= 72
+            and value.isprintable() and bool(value.strip()))
+
+
+def new_hash():
+    value = request.form['password']
+    if not good_password(value):
+        invalid('Новый пароль должен содержать от 10 символов и занимать до 72 байт UTF-8.')
+    if value != request.form['confirm']:
+        invalid('Пароли не совпадают.')
+    return bcrypt.hashpw(value.encode(), bcrypt.gensalt(12))
+
+
+def confirm_identity():
+    current = request.form['current'].encode()
+    if not 10 <= len(current) <= 72 or not bcrypt.checkpw(current, g.user.password):
+        abort(401)
+
+
+def revoke(uid):
+    Ticket.query.filter_by(uid=uid).delete()
+
+
 def record(action):
     db.session.add(Event(uid=g.user.id if g.get("user") else None, action=action))
     db.session.commit()
@@ -134,7 +188,7 @@ def failure(error):
     status = getattr(error, 'code', error)
     db.session.rollback()
     record(f'{status} / {request.endpoint}')
-    return render_template('page.html', error=status), status
+    return render_template('page.html', error=status, detail=g.get('validation_error')), status
 
 
 @app.after_request
@@ -158,17 +212,19 @@ def home():
 
 @app.post('/account/<mode>')
 def account(mode):
-    name = request.form['login'].strip().lower()
+    allowed = ['login', 'password', 'remember']
+    fields(*allowed, *(['confirm', 'phone'] if mode == 'register' else []))
+    if request.form.get('remember', '0') not in ('0', '1'):
+        invalid('Неверное значение параметра запоминания.')
+    name = login_value(request.form['login'])
     pwd = request.form['password'].encode()
-    if not re.fullmatch('[a-z0-9_-]{3,32}', name) or not 10 <= len(pwd) <= 72:
-        abort(400)
     if mode == 'register':
-        user = User(login=name, password=bcrypt.hashpw(pwd, bcrypt.gensalt(12)))
+        user = User(login=name, phone=phone_value(request.form.get('phone')), password=new_hash())
         db.session.add(user)
         db.session.flush()
     elif mode == 'login':
         user = User.query.filter_by(login=name).first()
-        if not user or not bcrypt.checkpw(pwd, user.password):
+        if not user or not 10 <= len(pwd) <= 72 or not bcrypt.checkpw(pwd, user.password):
             abort(401)
     else:
         abort(404)
@@ -205,12 +261,81 @@ def me():
 @app.post('/phone')
 def phone():
     require('client', 'staff', 'admin')
-    value = request.form['phone'].strip()
-    if value and not re.fullmatch(r'\+?[0-9]{10,15}', value):
-        abort(400)
-    g.user.phone = cipher.encrypt(value.encode()) if value else None
+    fields('phone')
+    g.user.phone = phone_value(request.form['phone'])
     record('profile')
+    flash('Телефон обновлён.')
     return redirect('/me')
+
+
+@app.post('/password')
+def password():
+    require(*ROLES)
+    fields('current', 'password', 'confirm')
+    confirm_identity()
+    g.user.password = new_hash()
+    revoke(g.user.id)
+    record('password changed')
+    session.clear()
+    flash('Пароль изменён. Войдите с новым паролем.')
+    return redirect('/')
+
+
+@app.get('/admin')
+def admin():
+    require('admin')
+    query = request.args.get('q', '').strip()
+    if len(query) > 32:
+        invalid('Слишком длинный запрос.')
+    users = User.query.filter(User.login.contains(query.lower(), autoescape=True))
+    page = users.order_by(User.id.desc()).paginate(per_page=10)
+    return render_template('page.html', users=page, search=query, roles=ROLES)
+
+
+@app.route('/admin/new', methods=['GET', 'POST'])
+@app.route('/admin/edit/<int:uid>', methods=['GET', 'POST'])
+def edit_user(uid=None):
+    require('admin')
+    target = db.get_or_404(User, uid) if uid is not None else None
+    if request.method == 'GET':
+        return render_template('page.html', editing=True, target=target, roles=ROLES,
+                               phone=cipher.decrypt(target.phone).decode()
+                               if target and target.phone else '')
+    fields('login', 'phone', 'role', 'password', 'confirm', 'current')
+    confirm_identity()
+    role = request.form['role']
+    if role not in ROLES:
+        invalid('Выберите роль из списка.')
+    if target is g.user and role != 'admin':
+        invalid('Нельзя снять с себя права администратора.')
+    if target and role != target.role and Rental.query.filter_by(uid=uid, finish=None).first():
+        invalid('До изменения роли необходимо вернуть устройство.')
+    login = login_value(request.form['login'])
+    phone = phone_value(request.form['phone'])
+    reset = bool(request.form.get('password') or request.form.get('confirm'))
+    if target is g.user and reset:
+        invalid('Смените собственный пароль в личном кабинете.')
+    if not target:
+        target = User(password=new_hash())
+        db.session.add(target)
+    elif reset:
+        target.password = new_hash()
+    old_role = target.role
+    changed = uid is not None and (role != old_role or login != target.login or reset)
+    target.login, target.phone, target.role = login, phone, role
+    db.session.flush()
+    if changed:
+        revoke(target.id)
+    action = 'user create' if uid is None else 'user edit'
+    if uid is not None and reset:
+        action += ' + password'
+    record(f'{action} #{target.id} {old_role or "-"} -> {role}')
+    if changed and target is g.user:
+        session.clear()
+        flash('Логин изменён. Войдите заново.')
+        return redirect('/')
+    flash('Пользователь сохранён.')
+    return redirect('/admin')
 
 
 @app.post('/rent/<int:bid>')
@@ -273,13 +398,16 @@ def device(sid):
 @app.get('/audit')
 def audit():
     require('admin')
-    return render_template('page.html', events=Event.query.order_by(Event.id.desc()).limit(50).all())
+    page = Event.query.order_by(Event.id.desc()).paginate(per_page=50)
+    return render_template('page.html', events=page.items, log_page=page)
 
 
 @app.get('/stats')
 def stats():
     require('staff', 'admin')
     sid = request.args.get('station', type=int)
+    if 'station' in request.args and sid not in KURSK:
+        invalid('Неизвестный номер станции.')
     rows = rentals(sid)
     counts = {}
     for _, name, _ in rows:
@@ -340,9 +468,36 @@ def role():
     value = input('client/staff/admin: ').strip()
     if value not in ('client', 'staff', 'admin'):
         raise SystemExit('Ошибка роли')
+    if value != user.role and Rental.query.filter_by(uid=user.id, finish=None).first():
+        raise SystemExit('Сначала верните устройство.')
+    if user.role == 'admin' and value != 'admin' and User.query.filter_by(role='admin').count() == 1:
+        raise SystemExit('Нельзя снять права последнего администратора.')
     user.role = value
     Ticket.query.filter_by(uid=user.id).delete()
     db.session.add(Event(uid=user.id, action='role '+value))
     db.session.commit()
 
 
+@app.cli.command('init-admin')
+def init_admin():
+    """Первый администратор создаётся только из локальной консоли."""
+    if User.query.filter_by(role='admin').first():
+        click.echo('Администратор уже создан. Используйте существующий логин.')
+        return
+    name = 'admin'
+    while User.query.filter_by(login=name).first():
+        name = 'admin_' + secrets.token_hex(3)
+    click.echo(f'Первый запуск. Логин администратора: {name}')
+    while True:
+        value = click.prompt('Придумайте пароль (от 10 символов, до 72 байт)',
+                             hide_input=True, confirmation_prompt='Повторите пароль')
+        if good_password(value):
+            break
+        click.echo('Пароль не подходит. Используйте минимум 10 символов, не только пробелы.')
+    admin_user = User(login=name, role='admin',
+                      password=bcrypt.hashpw(value.encode(), bcrypt.gensalt(12)))
+    db.session.add(admin_user)
+    db.session.flush()
+    db.session.add(Event(uid=admin_user.id, action='admin initialized'))
+    db.session.commit()
+    click.echo(f'Готово. Для входа используйте логин {name} и заданный пароль.')

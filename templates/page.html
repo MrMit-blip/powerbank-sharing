@@ -42,7 +42,7 @@
   <nav>
    <a href="/" class="{{'current' if stations is defined}}">{{icon('map')}}Станции</a>
    {% if staff %}<a href="/stats" class="{{'current' if counts is defined}}">{{icon('chart')}}Аналитика</a>{% endif %}
-   {% if role=='admin' %}<a href="/admin" class="{{'current' if users is defined or editing}}">{{icon('user')}}Управление</a>
+   {% if role=='admin' %}<a href="/admin" class="{{'current' if users is defined or editing or loans is defined}}">{{icon('user')}}Управление</a>
    <a href="/audit" class="{{'current' if events is defined}}">{{icon('log')}}Журнал</a>{% endif %}
   </nav>
   <div class="actions">
@@ -73,8 +73,28 @@
 {% elif token %}
  <section class="panel message"><h1>Новый токен станции</h1><p>Скопируйте ключ сейчас. Повторный показ недоступен.</p>
  <p id="token">{{token}}</p><a class="btn" href="/">К станциям</a></section>
+{% elif loans is defined %}
+ <div class="intro"><h1>Аренды</h1><a class="btn outline" href="/admin">Пользователи</a></div>
+ <nav class="tabs" aria-label="Статус аренды">
+  <a class="{{'active' if not returned}}" href="/admin/rentals?q={{search|urlencode}}">На руках</a>
+  <a class="{{'active' if returned}}" href="/admin/returns?q={{search|urlencode}}">Возвращены</a>
+ </nav>
+ <section class="panel rows">
+  <form class="lookup" method="get"><input type="search" name="q" maxlength="32" aria-label="Логин или номер павербанка" placeholder="Логин или № павербанка" value="{{search}}"><button>Найти</button></form>
+  <p>Записей — {{loans.total}} · Время московское{% if search %} · <a href="{{request.path}}">Сбросить поиск</a>{% endif %}</p>
+  {% for r, login, station in loans.items %}
+  <article class="loan">
+   <div><small>Клиент · ID {{r.uid}}</small><a href="/admin/edit/{{r.uid}}">{{login}}</a></div>
+   <div><small>Павербанк № {{r.bank}}</small><b>{{station.title}}</b></div>
+   <div><small>Выдан</small>{{(r.start+moscow).strftime('%d.%m.%Y %H:%M')}}</div>
+   <div>{% if r.finish %}<small>Возвращён</small>{{(r.finish+moscow).strftime('%d.%m.%Y %H:%M')}}{% else %}<span class="tag">На руках</span>{% endif %}</div>
+  </article>
+  {% else %}<p>{{'По запросу ничего не найдено.' if search else ('Возвратов пока нет.' if returned else 'Все павербанки на станциях.')}}</p>{% endfor %}
+  {% if loans.pages > 1 %}{{pages(loans)}}{% endif %}
+ </section>
 {% elif users is defined %}
  <div class="intro"><h1>Пользователи</h1><a class="btn lime" href="/admin/new">{{icon('plus')}}Добавить пользователя</a></div>
+ <nav class="tabs"><a class="active" href="/admin">Пользователи</a><a href="/admin/rentals">Аренды →</a></nav>
  <section class="panel rows">
   <form class="lookup" method="get" action="/admin"><input type="search" name="q" maxlength="32" aria-label="Логин" placeholder="Поиск по логину" value="{{search}}"><button>Найти</button></form>
   <div class="person head"><b>ID</b><b>Логин</b><b>Роль</b><b>Действие</b></div>
@@ -147,6 +167,7 @@
  <div class="intro"><div><h1>Карта станций Курска</h1><p>Учебный проект. Пункты аренды у городских ориентиров условные.</p></div>
  <div class="summary">{{icon('bolt')}} Свободно устройств <strong>{{stock}}</strong></div></div>
  {% if active %}<a class="notice" href="/me">У вас в аренде павербанк № {{active.bank}}. Открыть кабинет →</a>{% endif %}
+ {% if role=='admin' %}<a class="notice" href="/admin/rentals">Кто взял павербанк? Открыть аренды →</a>{% endif %}
  <div class="layout {{'management' if role=='admin'}}">
   <section class="city" aria-label="Карта Курска">
    <div class="viewport" tabindex="0" aria-label="Карта. Стрелки перемещают карту, плюс и минус меняют масштаб.">

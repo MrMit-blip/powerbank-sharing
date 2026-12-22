@@ -281,6 +281,31 @@ def password():
     return redirect('/')
 
 
+@app.get('/admin/rentals', defaults={'returned': False})
+@app.get('/admin/returns', defaults={'returned': True})
+def admin_rentals(returned):
+    require('admin')
+    query = request.args.get('q', '').strip().lower()
+    if len(query) > 32:
+        invalid('Слишком длинный запрос.')
+    rows = (db.session.query(Rental, User.login, Station)
+            .join(User, User.id == Rental.uid)
+            .join(Bank, Bank.id == Rental.bank)
+            .join(Station, Station.id == Bank.station)
+            .filter(Rental.finish.is_not(None) if returned else Rental.finish.is_(None)))
+    if query:
+        match = User.login.contains(query, autoescape=True)
+        number = query.lstrip('№').strip()
+        if number.isascii() and number.isdigit() and len(number) <= 9:
+            bank = Rental.bank == int(number)
+            match = bank if query.startswith('№') else (match | bank)
+        rows = rows.filter(match)
+    when = Rental.finish if returned else Rental.start
+    page = rows.order_by(when.desc(), Rental.id.desc()).paginate(per_page=20)
+    return render_template('page.html', loans=page, returned=returned, search=query,
+                           moscow=timedelta(hours=3))
+
+
 @app.get('/admin')
 def admin():
     require('admin')

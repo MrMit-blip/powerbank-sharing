@@ -148,7 +148,9 @@
  </div>
  {% if real %}
  <div class="intro"><div><h1>«Бери заряд» в Курске</h1>
- <p>Адреса из Яндекс Карт. Метки указывают на здания. Уточняйте наличие и тариф в Яндекс Go.</p></div></div>
+ <p>Метки указывают на здания. Для проверки выберите нужный адрес в разделе «Бери заряд» в Яндекс Go.</p></div></div>
+ <div class="stock-info"><span id="stock-source" role="status">Нет подтверждённых данных о наличии</span>
+ <a class="btn outline" href="https://chargers.yandex.ru/" target="_blank" rel="noopener noreferrer">Открыть «Бери заряд» ↗</a></div>
  {% else %}
  {% set available=stations|selectattr('enabled')|map(attribute='id')|list %}
  {% set stock=free|selectattr('station','in',available)|list|length %}
@@ -191,9 +193,9 @@
    <label class="find">{{icon('search')}}<input id="query" type="search" placeholder="Поиск по названию или адресу" aria-label="Поиск по названию или адресу"></label>
    {% for s in stations %}
     {% if real %}
-    <article id="s{{s.id}}" data-id="{{s.id}}" data-name="{{s.title}} {{s.address}} Бери заряд" class="station public-row">
+    <article id="s{{s.id}}" data-id="{{s.id}}" data-name="{{s.title}} {{s.address}} Бери заряд" class="station public-row" data-org="{{s.org}}">
      <button class="place" aria-label="На карте — {{s.title}}">{{icon('bolt')}}</button>
-     <div class="details"><b>{{s.title}}</b><small>{{s.address}}</small><span>{{s.hint}}</span></div>
+     <div class="details"><b>{{s.title}}</b><small>{{s.address}}</small><span>{{s.hint}}</span><span class="stock-state">Наличие неизвестно</span></div>
      <a class="btn outline" href="https://yandex.ru/maps/org/beri_zaryad/{{s.org}}/" target="_blank" rel="noopener noreferrer" aria-label="{{s.title}} в Яндекс Картах">Яндекс Карты ↗</a>
     </article>
     {% else %}

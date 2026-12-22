@@ -195,3 +195,11 @@ summary{font-weight:600;cursor:pointer}
  .public-row .btn{width:100%}
  .public-row .details{flex:1}
 }
+
+.stock-info{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:15px 0;padding:14px 18px;background:#e6eeeb;border-radius:16px;font-size:14px}
+.public-row .stock-state{display:inline-block;margin-top:8px;padding:4px 9px;border-radius:9px;color:#425657;background:#eef2f1;font-weight:600}
+.public-row[data-stock=yes] .stock-state{background:#dff7e3;color:#145333}
+.public-row[data-stock=no] .stock-state{background:#ffeadf;color:#90330e}
+.public-pin[data-stock=yes] span{background:#146241;color:white}
+.public-pin[data-stock=no] span{background:#973a16;color:white}
+.public-pin[data-stock=unknown]:not(.selected):not(:hover) span{background:#526467}

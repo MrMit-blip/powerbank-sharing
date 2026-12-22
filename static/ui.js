@@ -201,3 +201,54 @@ for (const form of document.querySelectorAll('form')) {
   form.addEventListener('input', validate);
   form.addEventListener('validate-mode', validate);
 }
+
+if ($('#stock-source')) {
+  const stations = [...document.querySelectorAll('.public-row')];
+  let expiry, busy = false;
+  function showStock(data, elapsed = 0) {
+    clearTimeout(expiry);
+    let known = 0, ttl = Infinity;
+    for (const row of stations) {
+      const pin = $('.p'+row.dataset.id);
+      const item = data?.stations?.[row.dataset.org];
+      let state = 'unknown', label = 'Наличие неизвестно';
+      if (item && Number.isInteger(item.available) && item.available >= 0) {
+        const remaining = 90000 - (data.serverTime - item.updated)*1000 - elapsed;
+        if (remaining > 0) {
+          known++;
+          ttl = Math.min(ttl, remaining);
+          state = item.available ? 'yes' : 'no';
+          const at = new Date(item.updated*1000).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'});
+          label = (item.available ? 'Доступно: '+item.available : 'Нет свободных')+' · '+at+' МСК';
+        }
+      }
+      pin.dataset.stock = row.dataset.stock = state;
+      row.querySelector('.stock-state').textContent = label;
+      pin.title = row.dataset.name+' · '+label;
+      pin.setAttribute('aria-label',pin.title);
+    }
+    $('#stock-source').textContent = known
+      ? 'Свежие данные для '+known+' из '+stations.length+' станций · проверка каждые 30 с'
+      : 'Нет свежих данных от оператора. Наличие неизвестно.';
+    if(known) {
+      const start = Date.now();
+      expiry = setTimeout(()=>showStock(data,elapsed+Date.now()-start),Math.ceil(ttl)+1);
+    }
+  }
+  async function refreshStock() {
+    if (busy || document.hidden) return;
+    busy = true;
+    const start = Date.now(), controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),5000);
+    try {
+      const reply = await fetch('/real/availability',{cache:'no-store',signal:controller.signal});
+      if(!reply.ok) throw Error();
+      const data = await reply.json();
+      showStock(data,Date.now()-start);
+    } catch { showStock(null); }
+    finally { clearTimeout(timer); busy=false; }
+  }
+  refreshStock();
+  setInterval(refreshStock,30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){showStock(null);refreshStock();}});
+}

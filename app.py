@@ -1,5 +1,5 @@
 """Учебный стенд проката. Время в БД — UTC."""
-import csv, hashlib, os, re, secrets, time
+import csv, json, hashlib, os, re, secrets, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import bcrypt
@@ -210,6 +210,32 @@ PUBLIC_POINTS = (
     dict(id=3, title='Кофейня «Канело»', address='ул. Ленина, 86', lat=51.744979, lon=36.193895,
          hint='На шкафу у входа', org=191380319776),
 )
+
+
+def public_inventory(path, current):
+    # Файл формируется внешним источником, не связан с учебными арендами.
+    try:
+        feed = json.loads(path.read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError, RecursionError):
+        feed = {}
+    result = {}
+    for point in PUBLIC_POINTS:
+        key = str(point['org'])
+        row = feed.get(key) if isinstance(feed, dict) else None
+        if not isinstance(row, dict):
+            continue
+        count, stamp = row.get('available'), row.get('updated')
+        if (type(count) is int and 0 <= count <= 999 and type(stamp) is int
+                and current - 90 < stamp <= current):
+            result[key] = dict(available=count, updated=stamp)
+    return result
+
+
+@app.get('/real/availability')
+def availability():
+    current = time.time()
+    path = Path(app.instance_path) / 'availability.json'
+    return dict(serverTime=current, stations=public_inventory(path, current))
 
 
 @app.get('/real')

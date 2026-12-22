@@ -102,6 +102,12 @@ dialog .remember{display:flex;align-items:center;gap:10px;cursor:pointer;font-si
 label input:not([type=checkbox]){display:block;margin-top:6px;font-weight:400}
 dialog p,.contact p,.rental p{font-size:14px;margin-top:6px}
 dialog form button,.contact button{width:100%;margin-top:24px}
+.rent-preview{width:min(470px,94%);cursor:default;padding:26px}
+.rent-preview dl{margin:20px 0;padding:14px 18px;background:var(--wash);border-radius:16px}
+.rent-preview dl div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0}
+.rent-preview dd{margin:0;font-size:20px;font-weight:700;color:var(--green)}
+.rent-preview form{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.rent-preview form button{width:auto;margin:0;flex:1 0 auto;justify-content:center}
 .toggle{background:transparent;color:var(--green);width:100%;margin-top:6px}
 .toggle:hover{background:var(--wash)}
 .profile{align-items:start}

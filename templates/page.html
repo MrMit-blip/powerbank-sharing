@@ -231,7 +231,23 @@
       {% if role=='admin' %}{% call form('/rotate/'~s.id) %}<button class="outline rotate" aria-label="Сменить токен станции {{s.title}}">Сменить токен</button>{% endcall %}{% endif %}
      {% elif active %}<a href="/me" class="btn outline">К аренде</a>
      {% elif not ready %}<button disabled>Недоступно</button>
-     {% elif g.user %}{% call form('/rent/'~items[0].id) %}<input type="hidden" name="station" value="{{s.id}}"><button>Взять №{{items[0].id}}</button>{% endcall %}
+     {% elif g.user %}
+      {% set unit=items[0] %}
+      <button type="button" class="btn" data-preview="rent-{{unit.id}}" aria-haspopup="dialog" aria-controls="rent-{{unit.id}}">Взять №{{unit.id}}</button>
+      <dialog class="rent-preview" id="rent-{{unit.id}}" aria-labelledby="rent-title-{{unit.id}}">
+       <h2 id="rent-title-{{unit.id}}">Взять павербанк №{{unit.id}}?</h2>
+       <p>{{s.title}} · {{address}}</p>
+       <dl>
+        <div><dt>Заряд</dt><dd>{{unit.charge()}}%</dd></div>
+        <div><dt>За начатый час</dt><dd>50 ₽</dd></div>
+       </dl>
+       <p>Таймер начнётся после подтверждения. Аренда учебная, деньги не спишутся.</p>
+       {% call form('/rent/'~unit.id) %}
+        <input type="hidden" name="station" value="{{s.id}}">
+        <button type="button" class="outline" data-cancel autofocus>Отмена</button>
+        <button type="submit" class="lime">Подтвердить аренду</button>
+       {% endcall %}
+      </dialog>
      {% else %}<button data-auth="login" data-place="{{s.title}}">Арендовать</button>{% endif %}
     </article>
    {% endfor %}

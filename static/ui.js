@@ -24,6 +24,19 @@ if (auth) {
   $('.close').onclick = () => auth.close();
   auth.onclick = e => { if (e.target === auth && !auth.matches(':hover')) auth.close(); };
 }
+document.querySelectorAll('[data-preview]').forEach(button => {
+  const dialog = document.getElementById(button.dataset.preview);
+  const submit = dialog.querySelector('[type=submit]');
+  button.onclick = () => {
+    submit.disabled = false;
+    dialog.showModal();
+  };
+  dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+  dialog.onsubmit = event => {
+    if (!dialog.open || submit.disabled) event.preventDefault();
+    else submit.disabled = true;
+  };
+});
 document.querySelectorAll('.rotate').forEach(button => {
   button.onclick = () => confirm(button.getAttribute('aria-label')+'? Старый токен перестанет действовать.');
 });
@@ -125,7 +138,7 @@ if ($('.city')) {
       row.querySelector('button').focus({preventScroll:true});
     };
     row.onclick=e=>{
-      if(e.target.closest('form, [data-auth], .btn')) return;
+      if(e.target.closest('form, dialog, [data-auth], .btn')) return;
       select(id);
       center={...points.get(pin)};
       zoom=16;

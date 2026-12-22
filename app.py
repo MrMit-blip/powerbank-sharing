@@ -1,5 +1,5 @@
 """Учебный стенд проката. Время в БД — UTC."""
-import csv, json, hashlib, os, re, secrets, time
+import csv, hashlib, os, re, secrets, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import bcrypt
@@ -199,71 +199,6 @@ def protect(response):
         "frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
-
-
-# Координаты зданий, а не отдельных ячеек. Карточка оператора указана в каждом пункте.
-PUBLIC_POINTS = (
-    dict(id=1, title='Подружка', address='ул. Ленина, 8', lat=51.732687, lon=36.192458,
-         hint='У кассы самообслуживания', org=29549616549),
-    dict(id=2, title='Мидийное место', address='ул. Ленина, 60А', lat=51.741433, lon=36.193293,
-         hint='Справа у стойки', org=97124575032),
-    dict(id=3, title='Кофейня «Канело»', address='ул. Ленина, 86', lat=51.744979, lon=36.193895,
-         hint='На шкафу у входа', org=191380319776),
-)
-
-
-def public_inventory(path, current):
-    # Файл формируется внешним источником, не связан с учебными арендами.
-    try:
-        feed = json.loads(path.read_text(encoding='utf-8-sig'))
-    except (OSError, ValueError, RecursionError):
-        feed = {}
-    result = {}
-    for point in PUBLIC_POINTS:
-        key = str(point['org'])
-        row = feed.get(key) if isinstance(feed, dict) else None
-        if not isinstance(row, dict):
-            continue
-        count, stamp = row.get('available'), row.get('updated')
-        if (type(count) is int and 0 <= count <= 999 and type(stamp) is int
-                and current - 90 < stamp <= current):
-            result[key] = dict(available=count, updated=stamp)
-    return result
-
-
-@app.get('/real/availability')
-def availability():
-    current = time.time()
-    path = Path(app.instance_path) / 'availability.json'
-    return dict(serverTime=current, stations=public_inventory(path, current))
-
-
-def city_points():
-    # Локальная нумерация с севера на юг. Совпадающие координаты допустимы.
-    with Path(__file__).with_name('kursk.csv').open(encoding='utf-8') as stream:
-        for i, point in enumerate(csv.DictReader(stream), 1):
-            lat, lon = float(point['lat']), float(point['lon'])
-            north = (lat - 51.730846) * 111
-            east = (lon - 36.193015) * 69
-            if abs(north) < 1.6 and abs(east) < 1.6:
-                area = 'Центр'
-            elif abs(north) > 2 * abs(east):
-                area = 'Север' if north > 0 else 'Юг'
-            elif abs(east) > 2 * abs(north):
-                area = 'Восток' if east > 0 else 'Запад'
-            else:
-                area = ('Северо-' if north > 0 else 'Юго-') + ('восток' if east > 0 else 'запад')
-            yield dict(id=i, title=f'Точка №{i:03d}', address=area, lat=lat, lon=lon)
-
-
-CITY_POINTS = tuple(city_points())
-
-
-@app.get('/real')
-def public_map():
-    city = request.args.get('view') != 'addresses'
-    return render_template('page.html', stations=CITY_POINTS if city else PUBLIC_POINTS,
-                           real=True, city=city)
 
 
 @app.get('/')

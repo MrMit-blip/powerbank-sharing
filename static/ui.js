@@ -37,30 +37,6 @@ if ($('.city')) {
     return {x: 0.5 + Number(pin.dataset.lon)/360,
             y: 0.5 - Math.asinh(Math.tan(lat))/(2*Math.PI)};
   }
-  const resetCity = $('#all-points');
-  const groups = new Map();
-  let subset = null;
-  function groupPins() {
-    groups.clear();
-    const visible = pins.filter(pin=>!pin.hidden);
-    visible.sort((a,b)=>Number(b.classList.contains('selected'))-Number(a.classList.contains('selected')));
-    for(const pin of visible) {
-      const x=parseFloat(pin.style.left), y=parseFloat(pin.style.top);
-      let parent;
-      for(const [lead, group] of groups) {
-        if(Math.hypot(group.x-x,group.y-y)<44) {parent=lead;break;}
-      }
-      pin.classList.toggle('joined',!!parent);
-      if(parent) groups.get(parent).ids.add(pin.dataset.id);
-      else groups.set(pin,{x,y,ids:new Set([pin.dataset.id])});
-    }
-    for(const [pin,{ids}] of groups) {
-      const count=ids.size;
-      pin.classList.toggle('cluster',count>1);
-      pin.dataset.count=count;
-      pin.setAttribute('aria-label',count>1?'Метки в группе: '+count:pin.querySelector('b').textContent);
-    }
-  }
   const points = new Map(pins.map(pin => [pin, project(pin)]));
   const images = new Map();
   let zoom, center, minZoom, pending;
@@ -76,7 +52,7 @@ if ($('.city')) {
     const scale = Math.min(Math.max(150,view.clientWidth-(view.clientWidth<480?64:128))/dx,
                            Math.max(100,view.clientHeight-158)/dy);
     zoom=Math.min(16, Math.log2(scale/256));
-    minZoom=resetCity ? Math.min(11,zoom) : 11;
+    minZoom=11;
     paint();
   }
   function report() {
@@ -122,7 +98,6 @@ if ($('.city')) {
       pin.style.left=(p.x*world-x0)+'px';
       pin.style.top=(p.y*world-y0)+'px';
     }
-    if(resetCity) groupPins();
     report();
   }
   function move(dx,dy) {
@@ -145,13 +120,6 @@ if ($('.city')) {
     const id=pin.dataset.id, row=$('#s'+id);
     pin.onclick=e=>{
       e.preventDefault();
-      const group=groups.get(pin);
-      if(group && group.ids.size>1) {
-        subset=group.ids;
-        filter();
-        if(view.clientWidth<600 && groups.size===1) $('.city-results').scrollIntoView({block:'nearest'});
-        return;
-      }
       select(id);
       row.scrollIntoView({block:'nearest'});
       row.querySelector('button').focus({preventScroll:true});
@@ -160,42 +128,29 @@ if ($('.city')) {
       if(e.target.closest('form, [data-auth], .btn')) return;
       select(id);
       center={...points.get(pin)};
-      zoom=resetCity ? 18 : 16;
+      zoom=16;
       paint();
       view.scrollIntoView({block:'nearest'});
     };
   }
   function filter() {
     const q=$('#query').value.toLowerCase().trim();
-    if(resetCity) resetCity.hidden=!subset && !q;
     let n=0;
     for(const row of rows) {
-      const matches = resetCity && /^№?\d+$/.test(q)
-        ? Number(row.dataset.id)===Number(q.replace('№',''))
-        : row.dataset.name.toLowerCase().includes(q);
-      row.hidden=(subset && !subset.has(row.dataset.id)) || !matches ||
-                 ($('#only')?.checked && row.classList.contains('offline'));
+      row.hidden=!row.dataset.name.toLowerCase().includes(q) ||
+                 ($('#only').checked && row.classList.contains('offline'));
       const pin=$('.p'+row.dataset.id);
       if(pin) pin.hidden=row.hidden;
       if(!row.hidden) n++;
     }
-    if(resetCity) $('.city-results').scrollTop=0;
     $('#amount').textContent=n;
     $('#empty').hidden=!!n;
     select('');
     fit();
   }
-  $('#query').oninput=()=>{subset=null;filter();};
-  if(resetCity) {
-    resetCity.onclick=()=>{
-      subset=null;
-      $('#query').value='';
-      filter();
-    };
-  }
-  if($('#only')) $('#only').onchange=filter;
+  $('#query').oninput=$('#only').onchange=filter;
   document.querySelectorAll('[data-zoom]').forEach(b=>{
-    b.onclick=()=>Number(b.dataset.zoom) ? scale(Number(b.dataset.zoom)) : resetCity ? resetCity.click() : fit();
+    b.onclick=()=>Number(b.dataset.zoom) ? scale(Number(b.dataset.zoom)) : fit();
   });
   let drag;
   view.onpointerdown=e=>{
@@ -244,55 +199,4 @@ for (const form of document.querySelectorAll('form')) {
   }
   form.addEventListener('input', validate);
   form.addEventListener('validate-mode', validate);
-}
-
-if ($('#stock-source')) {
-  const stations = [...document.querySelectorAll('.public-row')];
-  let expiry, busy = false;
-  function showStock(data, elapsed = 0) {
-    clearTimeout(expiry);
-    let known = 0, ttl = Infinity;
-    for (const row of stations) {
-      const pin = $('.p'+row.dataset.id);
-      const item = data?.stations?.[row.dataset.org];
-      let state = 'unknown', label = 'Наличие неизвестно';
-      if (item && Number.isInteger(item.available) && item.available >= 0) {
-        const remaining = 90000 - (data.serverTime - item.updated)*1000 - elapsed;
-        if (remaining > 0) {
-          known++;
-          ttl = Math.min(ttl, remaining);
-          state = item.available ? 'yes' : 'no';
-          const at = new Date(item.updated*1000).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'});
-          label = (item.available ? 'Доступно: '+item.available : 'Нет свободных')+' · '+at+' МСК';
-        }
-      }
-      pin.dataset.stock = row.dataset.stock = state;
-      row.querySelector('.stock-state').textContent = label;
-      pin.title = row.dataset.name+' · '+label;
-      pin.setAttribute('aria-label',pin.title);
-    }
-    $('#stock-source').textContent = known
-      ? 'Свежие данные для '+known+' из '+stations.length+' станций · проверка каждые 30 с'
-      : 'Нет свежих данных от оператора. Наличие неизвестно.';
-    if(known) {
-      const start = Date.now();
-      expiry = setTimeout(()=>showStock(data,elapsed+Date.now()-start),Math.ceil(ttl)+1);
-    }
-  }
-  async function refreshStock() {
-    if (busy || document.hidden) return;
-    busy = true;
-    const start = Date.now(), controller = new AbortController();
-    const timer = setTimeout(()=>controller.abort(),5000);
-    try {
-      const reply = await fetch('/real/availability',{cache:'no-store',signal:controller.signal});
-      if(!reply.ok) throw Error();
-      const data = await reply.json();
-      showStock(data,Date.now()-start);
-    } catch { showStock(null); }
-    finally { clearTimeout(timer); busy=false; }
-  }
-  refreshStock();
-  setInterval(refreshStock,30000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){showStock(null);refreshStock();}});
 }

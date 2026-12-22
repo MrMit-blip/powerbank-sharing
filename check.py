@@ -55,28 +55,6 @@ def post(c, path, status=302, **values):
 
 a,b,m = [app.test_client() for i in range(3)]
 guest = get(a, '/')
-assert 'href="/real"' in guest
-city = get(a, '/real')
-assert city.count('data-lat=') == city.count('pm2blm') == 195
-assert 'Точка №195' in city and '/rent/' not in city
-public = get(a, '/real?view=addresses')
-assert public.count('class="stock-state"') == 3 and 'https://chargers.yandex.ru/' in public
-from app import public_inventory
-import json, tempfile
-with tempfile.TemporaryDirectory() as tmp:
-    path = Path(tmp)/'availability.json'
-    assert public_inventory(path, 1000) == {}
-    path.write_text('{')
-    assert public_inventory(path, 1000) == {}
-    for count, stamp, valid in [(0,999,True),(4,1000,True),(-1,998,False),(True,999,False),
-                                (2,910,False),(1,1001,False),('2',999,False)]:
-        row = dict(available=count, updated=stamp)
-        path.write_text(json.dumps({'29549616549':row,'other':row}))
-        assert public_inventory(path,1000) == ({'29549616549':row} if valid else {})
-assert 'stations' in a.get('/real/availability').get_json()
-assert public.count('data-lat=') == public.count('yandex.ru/maps/org/beri_zaryad/') == 3
-assert all(x in public for x in ('Подружка', 'Мидийное место', 'Канело'))
-assert 'Свободно устройств' not in public and '/rent/' not in public and 'id="only"' not in public
 assert 'id="auth"' in guest and guest.count('class="pin ') == 5
 assert guest.count('data-lat=') == guest.count('data-lon=') == 5
 assert all(name in guest for name in ['Красная площадь','ЖД вокзал','ЮЗГУ','Бородино','Европа'])

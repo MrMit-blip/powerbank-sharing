@@ -86,8 +86,8 @@
   <article class="loan">
    <div><small>Клиент · ID {{r.uid}}</small><a href="/admin/edit/{{r.uid}}">{{login}}</a></div>
    <div><small>Павербанк № {{r.bank}}</small><b>{{station.title}}</b>{% if r.destination %}<small>Возврат · {{locations[r.destination][0]}}</small>{% endif %}</div>
-   <div><small>Выдан · {{r.cost}} ₽</small>{{(r.start+moscow).strftime('%d.%m.%Y %H:%M')}}</div>
-   <div>{% if r.finish %}<small>Возвращён</small>{{(r.finish+moscow).strftime('%d.%m.%Y %H:%M')}}{% else %}<span class="tag">На руках</span>{% endif %}</div>
+   <div><small>Выдан · {{r.cost}} ₽</small>{{r.start|msk}}</div>
+   <div>{% if r.finish %}<small>Возвращён</small>{{r.finish|msk}}{% else %}<span class="tag">На руках</span>{% endif %}</div>
   </article>
   {% else %}<p>{{'По запросу ничего не найдено.' if search else ('Возвратов пока нет.' if returned else 'Все павербанки на станциях.')}}</p>{% endfor %}
   {% if loans.pages > 1 %}{{pages(loans)}}{% endif %}
@@ -129,10 +129,10 @@
  <button>{{'Разблокировать' if target.blocked else 'Заблокировать'}}</button>
  {% endcall %}</details>{% endif %}</section>
 {% elif events is defined %}
- <h1>Журнал событий</h1><p>Всего событий — {{log_page.total}} · Время UTC</p>
+ <h1>Журнал событий</h1><p>Всего событий — {{log_page.total}} · Время московское (МСК)</p>
  <section class="panel rows">
  <div class="event head"><b>Дата и время</b><b>Действие</b><b>Логин и ID</b></div>
- {% for e in events %}<div class="event"><time>{{e.at}}</time><div><span class="tag {{'warn' if e.action[0].isdigit()}}">{{e.action|event_ru}}</span></div><b>{{names.get(e.uid,'Система / гость')}}{{' · '~e.uid if e.uid else ''}}</b></div>{% endfor %}
+ {% for e in events %}<div class="event"><time>{{e.at|msk(seconds=true)}}</time><div><span class="tag {{'warn' if e.action[0].isdigit()}}">{{e.action|event_ru}}</span></div><b>{{names.get(e.uid,'Система / гость')}}{{' · '~e.uid if e.uid else ''}}</b></div>{% endfor %}
  {{pages(log_page)}}</section>
 {% elif counts is defined %}
  <h1>Аналитика аренды</h1>
@@ -153,7 +153,7 @@
  {% for r in history %}
  <article class="trip">
  <b>Павербанк № {{r.bank}}</b> · {{locations[r.origin][0]}}
- <p>{{r.start.strftime('%d.%m.%Y %H:%M')}} UTC</p>
+ <p>{{r.start|msk}} МСК</p>
  {% if not r.finish %}
  <div class="meter" data-seconds="{{r.seconds}}" data-initial="{{r.initial}}">
   <div>Время аренды<b data-clock>{{r.seconds}} с</b></div>
@@ -168,7 +168,7 @@
  </select></label><button class="lime">Вернуть</button>{% endcall %}
  {% else %}<p>Свободных ячеек нет. Обратитесь к администратору.</p>{% endif %}
  {% else %}
- <p>Возврат · {{locations[r.destination][0]}} · {{r.finish.strftime('%d.%m.%Y %H:%M')}} UTC</p>
+ <p>Возврат · {{locations[r.destination][0]}} · {{r.finish|msk}} МСК</p>
  <span class="tag">Завершена · {{r.cost}} ₽</span>
  {% endif %}</article>
  {% else %}<p>Здесь появятся ваши аренды.</p>{% endfor %}

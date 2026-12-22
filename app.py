@@ -33,6 +33,21 @@ def now():
     return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
 
+MOSCOW = timezone(timedelta(hours=3), 'MSK')
+
+
+def moscow_time(value):
+    # В SQLite и PostgreSQL храним время без смещения в UTC.
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(MOSCOW)
+
+
+@app.template_filter('msk')
+def format_moscow(value, seconds=False):
+    return moscow_time(value).strftime('%d.%m.%Y %H:%M:%S' if seconds else '%d.%m.%Y %H:%M')
+
+
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
@@ -382,7 +397,7 @@ def admin_rentals(returned):
     when = Rental.finish if returned else Rental.start
     page = rows.order_by(when.desc(), Rental.id.desc()).paginate(per_page=20)
     return render_template('page.html', loans=page, returned=returned, search=query,
-                           moscow=timedelta(hours=3), locations=KURSK)
+                           locations=KURSK)
 
 
 @app.get('/admin')
@@ -614,7 +629,7 @@ def rentals(sid=None):
         ).filter(Rental.finish.is_not(None))
     if sid is not None:
         query = query.filter(Station.id == sid)
-    return [(r.start.date(), station.title, int((r.finish-r.start).total_seconds()//60))
+    return [(moscow_time(r.start).date(), station.title, int((r.finish-r.start).total_seconds()//60))
             for r, station in query.order_by(Rental.id)]
 
 

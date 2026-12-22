@@ -10,6 +10,10 @@ os.environ.update(DATABASE_URL=os.getenv('TEST_DATABASE_URL','sqlite://'),
                   LOCAL_HTTP='1')
 from app import app, db, User, Rental, Station, cipher, seed, export, Ticket, Event, now
 
+from app import format_moscow
+from datetime import datetime, timezone, timedelta
+assert format_moscow(datetime(2026,12,31,21,5,7), seconds=True) == '01.01.2027 00:05:07'
+assert format_moscow(datetime(2026,12,31,23,15,tzinfo=timezone(timedelta(hours=3)))) == '31.12.2026 23:15'
 app.testing = True
 with app.app_context():
     assert not db.inspect(db.engine).get_table_names()
@@ -27,6 +31,7 @@ with app.app_context():
             'Красная площадь', 'ЖД вокзал', 'ЮЗГУ', 'Парк «Бородино»', 'ТЦ «Европа»'}
         exports.append(rows[1:])
     assert exports[0] == exports[1]
+    assert exports[0][51][0] == '2026-09-02'  # 21:15 UTC → 00:15 МСК
     print('seed', Rental.query.count())
 
 
@@ -127,7 +132,7 @@ post(a,'/rent/2',409)
 with app.app_context():
     rid=Rental.query.filter_by(finish=None).one().id
 post(b,f'/return/{rid}',403)
-get(a,'/me',snap='profile')
+assert ' МСК' in get(a,'/me',snap='profile')
 post(a,f'/return/{rid}')
 assert '>alpha</a>' not in get(m,'/admin/rentals')
 assert '>alpha</a>' in get(m,'/admin/returns?q=alpha')
@@ -149,7 +154,7 @@ new=rotate()
 assert ping(t)==401 and ping(new)==200
 print('device 200 401 401 200')
 get(m,'/stats',snap='stats')
-get(m,'/audit',snap='audit')
+assert 'Время московское' in get(m,'/audit',snap='audit')
 # Проверка дополнительных сценариев на отдельной тестовой базе.
 from app import Bank, FailedLogin, rentals
 from datetime import timedelta

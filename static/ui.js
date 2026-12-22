@@ -200,3 +200,16 @@ for (const form of document.querySelectorAll('form')) {
   form.addEventListener('input', validate);
   form.addEventListener('validate-mode', validate);
 }
+
+for(const meter of document.querySelectorAll('.meter')) {
+  const started=Date.now()-Number(meter.dataset.seconds)*1000;
+  function tick() {
+    const seconds=Math.max(0,Math.floor((Date.now()-started)/1000));
+    const clock=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
+    meter.querySelector('[data-clock]').textContent=clock.map(x=>String(x).padStart(2,'0')).join(':');
+    meter.querySelector('[data-price]').textContent=50*Math.max(1,Math.ceil(seconds/3600))+' ₽';
+    meter.querySelector('[data-level]').textContent=Math.max(0,Number(meter.dataset.initial)-Math.floor(seconds/300))+'%';
+  }
+  tick();
+  setInterval(tick,1000);
+}

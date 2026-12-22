@@ -150,6 +150,58 @@ assert ping(t)==401 and ping(new)==200
 print('device 200 401 401 200')
 get(m,'/stats',snap='stats')
 get(m,'/audit',snap='audit')
+# Проверка дополнительных сценариев на отдельной тестовой базе.
+from app import Bank, FailedLogin, rentals
+from datetime import timedelta
+with app.app_context():
+    for secs, fee in [(0,50),(3600,50),(3601,100),(7200,100)]:
+        end = now()
+        assert Rental(start=end-timedelta(seconds=secs),finish=end).cost == fee
+    alpha_id=User.query.filter_by(login='alpha').one().id
+block=f'/admin/access/{alpha_id}'
+post(a,block,403,state='block',current=pwd)
+post(m,f'/admin/access/{admin_id}',403,state='block',current=pwd)
+post(a,'/rent/2',station='1')
+assert 'data-clock' in get(a,'/me')
+post(m,block,400,state='block',current=pwd)
+with app.app_context():
+    trip=Rental.query.filter_by(finish=None).one()
+    url=f'/return/{trip.id}'
+    trip.start=now()-timedelta(minutes=65)
+    db.session.commit()
+post(a,url,400,station='bad')
+post(m,'/switch/3')
+post(a,url,400,station='3')
+post(m,'/switch/3')
+post(a,url,station='3')
+with app.app_context():
+    assert db.session.get(Bank,2).station==3 and db.session.get(Bank,2).charge()==80
+    assert rentals()[-1][1]=='Красная площадь'
+assert 'Возврат · ЮЗГУ' in get(a,'/me') and '100 ₽' in get(a,'/me')
+post(a,'/rent/2',409,station='1')
+post(m,block,state='block',current=pwd)
+get(a,'/me',403)
+post(a,'/account/login',403,login='alpha',password=pwd)
+post(m,block,state='allow',current=pwd)
+for _ in range(5):
+    post(a,'/account/login',401,login='Alpha',password='not-the-password')
+post(a,'/account/login',429,login='alpha',password=pwd)
+with app.app_context():
+    FailedLogin.query.update({FailedLogin.at:now()-timedelta(minutes=6)})
+    db.session.commit()
+post(a,'/account/login',login='alpha',password=pwd)
+log=get(m,'/audit')
+assert 'Превышен лимит входов' in log and 'Заблокирован пользователь' in log and 'alpha' in log
+post(a,'/rent/1',station='1')
+with app.app_context():
+    last=Rental.query.filter_by(finish=None).one().id
+post(a,f'/return/{last}',station='3')
+post(a,'/rent/4',station='1')
+with app.app_context():
+    last=Rental.query.filter_by(finish=None).one().id
+post(a,f'/return/{last}',400,station='3')
+post(a,f'/return/{last}',station='1')
+print('charge, time, cost, return, blocking, rate limit, Russian audit OK')
 if os.environ['DATABASE_URL'].startswith('postgresql'):
     barrier=Barrier(2)
     def race(c):

@@ -26,6 +26,7 @@ def main():
     if empty:
         print('Подготовка 5000 тестовых аренд...', flush=True)
         subprocess.run([sys.executable, '-m', 'flask', '--app', 'app', 'seed'], check=True)
+    subprocess.run([sys.executable, '-m', 'flask', '--app', 'app', 'upgrade'], check=True)
     subprocess.run([sys.executable, '-m', 'flask', '--app', 'app', 'init-admin'], check=True)
 
     with make_server('127.0.0.1', 5000, app, threaded=True) as server:

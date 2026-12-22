@@ -769,7 +769,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
-              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"user edit\"); });",
+              "pm.test(\"Содержимое страницы\", function () { pm.expect(pm.response.text()).to.include(\"Изменён пользователь\"); });",
               "const token=pm.response.text().match(/name=\"csrf_token\" type=\"hidden\" value=\"([^\"]+)\"/);",
               "pm.test(\"Токен формы\", function () {pm.expect(token).to.not.equal(null);});",
               "if(token) pm.collectionVariables.set(\"csrf\",token[1]);"

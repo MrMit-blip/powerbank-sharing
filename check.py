@@ -56,7 +56,10 @@ def post(c, path, status=302, **values):
 a,b,m = [app.test_client() for i in range(3)]
 guest = get(a, '/')
 assert 'href="/real"' in guest
-public = get(a, '/real')
+city = get(a, '/real')
+assert city.count('data-lat=') == city.count('pm2blm') == 195
+assert 'Точка №195' in city and '/rent/' not in city
+public = get(a, '/real?view=addresses')
 assert public.count('class="stock-state"') == 3 and 'https://chargers.yandex.ru/' in public
 from app import public_inventory
 import json, tempfile

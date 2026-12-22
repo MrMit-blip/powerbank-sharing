@@ -238,9 +238,32 @@ def availability():
     return dict(serverTime=current, stations=public_inventory(path, current))
 
 
+def city_points():
+    # Локальная нумерация с севера на юг. Совпадающие координаты допустимы.
+    with Path(__file__).with_name('kursk.csv').open(encoding='utf-8') as stream:
+        for i, point in enumerate(csv.DictReader(stream), 1):
+            lat, lon = float(point['lat']), float(point['lon'])
+            north = (lat - 51.730846) * 111
+            east = (lon - 36.193015) * 69
+            if abs(north) < 1.6 and abs(east) < 1.6:
+                area = 'Центр'
+            elif abs(north) > 2 * abs(east):
+                area = 'Север' if north > 0 else 'Юг'
+            elif abs(east) > 2 * abs(north):
+                area = 'Восток' if east > 0 else 'Запад'
+            else:
+                area = ('Северо-' if north > 0 else 'Юго-') + ('восток' if east > 0 else 'запад')
+            yield dict(id=i, title=f'Точка №{i:03d}', address=area, lat=lat, lon=lon)
+
+
+CITY_POINTS = tuple(city_points())
+
+
 @app.get('/real')
 def public_map():
-    return render_template('page.html', stations=PUBLIC_POINTS, real=True)
+    city = request.args.get('view') != 'addresses'
+    return render_template('page.html', stations=CITY_POINTS if city else PUBLIC_POINTS,
+                           real=True, city=city)
 
 
 @app.get('/')

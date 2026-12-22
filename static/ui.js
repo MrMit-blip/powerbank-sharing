@@ -37,6 +37,30 @@ if ($('.city')) {
     return {x: 0.5 + Number(pin.dataset.lon)/360,
             y: 0.5 - Math.asinh(Math.tan(lat))/(2*Math.PI)};
   }
+  const resetCity = $('#all-points');
+  const groups = new Map();
+  let subset = null;
+  function groupPins() {
+    groups.clear();
+    const visible = pins.filter(pin=>!pin.hidden);
+    visible.sort((a,b)=>Number(b.classList.contains('selected'))-Number(a.classList.contains('selected')));
+    for(const pin of visible) {
+      const x=parseFloat(pin.style.left), y=parseFloat(pin.style.top);
+      let parent;
+      for(const [lead, group] of groups) {
+        if(Math.hypot(group.x-x,group.y-y)<44) {parent=lead;break;}
+      }
+      pin.classList.toggle('joined',!!parent);
+      if(parent) groups.get(parent).ids.add(pin.dataset.id);
+      else groups.set(pin,{x,y,ids:new Set([pin.dataset.id])});
+    }
+    for(const [pin,{ids}] of groups) {
+      const count=ids.size;
+      pin.classList.toggle('cluster',count>1);
+      pin.dataset.count=count;
+      pin.setAttribute('aria-label',count>1?'Метки в группе: '+count:pin.querySelector('b').textContent);
+    }
+  }
   const points = new Map(pins.map(pin => [pin, project(pin)]));
   const images = new Map();
   let zoom, center, minZoom, pending;
@@ -52,7 +76,7 @@ if ($('.city')) {
     const scale = Math.min(Math.max(150,view.clientWidth-(view.clientWidth<480?64:128))/dx,
                            Math.max(100,view.clientHeight-158)/dy);
     zoom=Math.min(16, Math.log2(scale/256));
-    minZoom=11;
+    minZoom=resetCity ? Math.min(11,zoom) : 11;
     paint();
   }
   function report() {
@@ -98,6 +122,7 @@ if ($('.city')) {
       pin.style.left=(p.x*world-x0)+'px';
       pin.style.top=(p.y*world-y0)+'px';
     }
+    if(resetCity) groupPins();
     report();
   }
   function move(dx,dy) {
@@ -120,6 +145,13 @@ if ($('.city')) {
     const id=pin.dataset.id, row=$('#s'+id);
     pin.onclick=e=>{
       e.preventDefault();
+      const group=groups.get(pin);
+      if(group && group.ids.size>1) {
+        subset=group.ids;
+        filter();
+        if(view.clientWidth<600 && groups.size===1) $('.city-results').scrollIntoView({block:'nearest'});
+        return;
+      }
       select(id);
       row.scrollIntoView({block:'nearest'});
       row.querySelector('button').focus({preventScroll:true});
@@ -128,30 +160,42 @@ if ($('.city')) {
       if(e.target.closest('form, [data-auth], .btn')) return;
       select(id);
       center={...points.get(pin)};
-      zoom=16;
+      zoom=resetCity ? 18 : 16;
       paint();
       view.scrollIntoView({block:'nearest'});
     };
   }
   function filter() {
     const q=$('#query').value.toLowerCase().trim();
+    if(resetCity) resetCity.hidden=!subset && !q;
     let n=0;
     for(const row of rows) {
-      row.hidden=!row.dataset.name.toLowerCase().includes(q) ||
+      const matches = resetCity && /^№?\d+$/.test(q)
+        ? Number(row.dataset.id)===Number(q.replace('№',''))
+        : row.dataset.name.toLowerCase().includes(q);
+      row.hidden=(subset && !subset.has(row.dataset.id)) || !matches ||
                  ($('#only')?.checked && row.classList.contains('offline'));
       const pin=$('.p'+row.dataset.id);
       if(pin) pin.hidden=row.hidden;
       if(!row.hidden) n++;
     }
+    if(resetCity) $('.city-results').scrollTop=0;
     $('#amount').textContent=n;
     $('#empty').hidden=!!n;
     select('');
     fit();
   }
-  $('#query').oninput=filter;
+  $('#query').oninput=()=>{subset=null;filter();};
+  if(resetCity) {
+    resetCity.onclick=()=>{
+      subset=null;
+      $('#query').value='';
+      filter();
+    };
+  }
   if($('#only')) $('#only').onchange=filter;
   document.querySelectorAll('[data-zoom]').forEach(b=>{
-    b.onclick=()=>Number(b.dataset.zoom) ? scale(Number(b.dataset.zoom)) : fit();
+    b.onclick=()=>Number(b.dataset.zoom) ? scale(Number(b.dataset.zoom)) : resetCity ? resetCity.click() : fit();
   });
   let drag;
   view.onpointerdown=e=>{

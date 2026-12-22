@@ -148,9 +148,16 @@
  </div>
  {% if real %}
  <div class="intro"><div><h1>«Бери заряд» в Курске</h1>
+ {% if city %}
+ <p>Расположение приблизительное. Число в круге показывает количество меток. Нажмите на группу, чтобы увидеть её состав.</p></div></div>
+ <div class="stock-info"><span>{{stations|length}} меток · 22.12.2026 · Наличие неизвестно</span>
+ <a href="/real?view=addresses">3 адреса с описанием →</a>
+ <a class="btn outline" href="https://chargers.yandex.ru/" target="_blank" rel="noopener noreferrer">Карта оператора ↗</a></div>
+ {% else %}
  <p>Метки указывают на здания. Для проверки выберите нужный адрес в разделе «Бери заряд» в Яндекс Go.</p></div></div>
- <div class="stock-info"><span id="stock-source" role="status">Нет подтверждённых данных о наличии</span>
+ <div class="stock-info"><a href="/real">← Весь Курск</a><span id="stock-source" role="status">Нет подтверждённых данных о наличии</span>
  <a class="btn outline" href="https://chargers.yandex.ru/" target="_blank" rel="noopener noreferrer">Открыть «Бери заряд» ↗</a></div>
+ {% endif %}
  {% else %}
  {% set available=stations|selectattr('enabled')|map(attribute='id')|list %}
  {% set stock=free|selectattr('station','in',available)|list|length %}
@@ -158,7 +165,7 @@
  <div class="summary">{{icon('bolt')}} Свободно устройств <strong>{{stock}}</strong></div></div>
  {% if active %}<a class="notice" href="/me">У вас в аренде павербанк № {{active.bank}}. Открыть кабинет →</a>{% endif %}
  {% endif %}
- <div class="layout {{'management' if role=='admin' and not real}}">
+ <div class="layout {{'city-wide' if city}} {{'management' if role=='admin' and not real}}">
   <section class="city" aria-label="Карта Курска">
    <div class="viewport" tabindex="0" aria-label="Карта. Стрелки перемещают карту, плюс и минус меняют масштаб.">
     <div class="tiles" aria-hidden="true"></div>
@@ -190,9 +197,17 @@
   <section class="panel list">
    <div class="listtop"><h2>Станции <span id="amount">{{stations|length}}</span></h2>
     {% if not real %}<label class="filter"><input type="checkbox" id="only">Только доступные</label>{% endif %}</div>
-   <label class="find">{{icon('search')}}<input id="query" type="search" placeholder="Поиск по названию или адресу" aria-label="Поиск по названию или адресу"></label>
+   {% if city %}<button id="all-points" class="outline" hidden>Показать весь город</button>{% endif %}
+   <label class="find">{{icon('search')}}<input id="query" type="search" placeholder="{{'Номер или часть города' if city else 'Поиск по названию или адресу'}}" aria-label="{{'Номер или часть города' if city else 'Поиск по названию или адресу'}}"></label>
+   {% if city %}<div class="city-results">{% endif %}
    {% for s in stations %}
-    {% if real %}
+    {% if city %}
+    <article id="s{{s.id}}" data-id="{{s.id}}" data-name="{{s.title}} {{s.address}} {{s.lat}} {{s.lon}}" class="station">
+     <button class="place" aria-label="На карте — {{s.title}}">{{icon('bolt')}}</button>
+     <div class="details"><b>{{s.title}}</b><small>{{s.address}} · {{'%.5f'|format(s.lat)}}, {{'%.5f'|format(s.lon)}}</small></div>
+     <a class="btn outline" href="https://yandex.ru/maps/8/kursk/?ll={{s.lon}}%2C{{s.lat}}&amp;pt={{s.lon}},{{s.lat}},pm2blm&amp;z=18" target="_blank" rel="noopener noreferrer">Карты ↗</a>
+    </article>
+    {% elif real %}
     <article id="s{{s.id}}" data-id="{{s.id}}" data-name="{{s.title}} {{s.address}} Бери заряд" class="station public-row" data-org="{{s.org}}">
      <button class="place" aria-label="На карте — {{s.title}}">{{icon('bolt')}}</button>
      <div class="details"><b>{{s.title}}</b><small>{{s.address}}</small><span>{{s.hint}}</span><span class="stock-state">Наличие неизвестно</span></div>
@@ -216,6 +231,7 @@
     </article>
     {% endif %}
    {% endfor %}
+   {% if city %}</div>{% endif %}
    <p id="empty" hidden>Станций не найдено. Измените запрос.</p>
   </section>
  </div>

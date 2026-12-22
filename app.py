@@ -201,6 +201,22 @@ def protect(response):
     return response
 
 
+# Координаты зданий, а не отдельных ячеек. Карточка оператора указана в каждом пункте.
+PUBLIC_POINTS = (
+    dict(id=1, title='Подружка', address='ул. Ленина, 8', lat=51.732687, lon=36.192458,
+         hint='У кассы самообслуживания', org=29549616549),
+    dict(id=2, title='Мидийное место', address='ул. Ленина, 60А', lat=51.741433, lon=36.193293,
+         hint='Справа у стойки', org=97124575032),
+    dict(id=3, title='Кофейня «Канело»', address='ул. Ленина, 86', lat=51.744979, lon=36.193895,
+         hint='На шкафу у входа', org=191380319776),
+)
+
+
+@app.get('/real')
+def public_map():
+    return render_template('page.html', stations=PUBLIC_POINTS, real=True)
+
+
 @app.get('/')
 def home():
     taken = db.select(Rental.bank).where(Rental.finish.is_(None))

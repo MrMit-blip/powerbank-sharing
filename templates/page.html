@@ -142,16 +142,32 @@
  {% endcall %}</details></section>
  </div>
 {% else %}
+ <div class="map-tabs" role="group" aria-label="Режим карты">
+  <a href="/" {{'aria-current=page' if not real}}>Учебная аренда</a>
+  <a href="/real" {{'aria-current=page' if real}}>Реальные станции</a>
+ </div>
+ {% if real %}
+ <div class="intro"><div><h1>«Бери заряд» в Курске</h1>
+ <p>Адреса из Яндекс Карт. Метки указывают на здания. Уточняйте наличие и тариф в Яндекс Go.</p></div></div>
+ {% else %}
  {% set available=stations|selectattr('enabled')|map(attribute='id')|list %}
  {% set stock=free|selectattr('station','in',available)|list|length %}
  <div class="intro"><div><h1>Карта станций Курска</h1><p>Учебный проект. Пункты аренды у городских ориентиров условные.</p></div>
  <div class="summary">{{icon('bolt')}} Свободно устройств <strong>{{stock}}</strong></div></div>
  {% if active %}<a class="notice" href="/me">У вас в аренде павербанк № {{active.bank}}. Открыть кабинет →</a>{% endif %}
- <div class="layout {{'management' if role=='admin'}}">
+ {% endif %}
+ <div class="layout {{'management' if role=='admin' and not real}}">
   <section class="city" aria-label="Карта Курска">
    <div class="viewport" tabindex="0" aria-label="Карта. Стрелки перемещают карту, плюс и минус меняют масштаб.">
     <div class="tiles" aria-hidden="true"></div>
     <div class="canvas">
+    {% if real %}
+    {% for s in stations %}
+     <a class="pin p{{s.id}} public-pin" href="#s{{s.id}}" data-lat="{{s.lat}}" data-lon="{{s.lon}}" data-id="{{s.id}}" aria-label="{{s.title}}, {{s.address}}">
+      <span>{{icon('bolt')}}</span><b>{{s.title}}</b>
+     </a>
+    {% endfor %}
+    {% else %}
     {% for s in stations if s.id in locations %}
      {% set title, address, lat, lon = locations[s.id] %}
      {% set num=free|selectattr('station','equalto',s.id)|list|length %}
@@ -159,6 +175,7 @@
       <span>{{icon('bolt')}}{{num if s.enabled else '×'}}</span><b>{{s.title}}</b>
      </a>
     {% endfor %}
+    {% endif %}
    </div></div>
    <div class="controls">
     <button aria-label="Приблизить" data-zoom="1">{{icon('plus')}}</button>
@@ -170,9 +187,16 @@
   </section>
   <section class="panel list">
    <div class="listtop"><h2>Станции <span id="amount">{{stations|length}}</span></h2>
-    <label class="filter"><input type="checkbox" id="only">Только доступные</label></div>
+    {% if not real %}<label class="filter"><input type="checkbox" id="only">Только доступные</label>{% endif %}</div>
    <label class="find">{{icon('search')}}<input id="query" type="search" placeholder="Поиск по названию или адресу" aria-label="Поиск по названию или адресу"></label>
    {% for s in stations %}
+    {% if real %}
+    <article id="s{{s.id}}" data-id="{{s.id}}" data-name="{{s.title}} {{s.address}} Бери заряд" class="station public-row">
+     <button class="place" aria-label="На карте — {{s.title}}">{{icon('bolt')}}</button>
+     <div class="details"><b>{{s.title}}</b><small>{{s.address}}</small><span>{{s.hint}}</span></div>
+     <a class="btn outline" href="https://yandex.ru/maps/org/beri_zaryad/{{s.org}}/" target="_blank" rel="noopener noreferrer" aria-label="{{s.title}} в Яндекс Картах">Яндекс Карты ↗</a>
+    </article>
+    {% else %}
     {% set items=free|selectattr('station','equalto',s.id)|list %}
     {% set ready=s.enabled and items %}
     {% set address=locations[s.id][1] if s.id in locations else "" %}
@@ -188,8 +212,9 @@
      {% elif g.user %}{% call form('/rent/'~items[0].id) %}<button>Арендовать</button>{% endcall %}
      {% else %}<button data-auth="login" data-place="{{s.title}}">Арендовать</button>{% endif %}
     </article>
+    {% endif %}
    {% endfor %}
-   <p id="empty" hidden>Станций не найдено. Измените запрос или снимите фильтр.</p>
+   <p id="empty" hidden>Станций не найдено. Измените запрос.</p>
   </section>
  </div>
 {% endif %}

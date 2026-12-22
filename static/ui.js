@@ -138,7 +138,7 @@ if ($('.city')) {
     let n=0;
     for(const row of rows) {
       row.hidden=!row.dataset.name.toLowerCase().includes(q) ||
-                 ($('#only').checked && row.classList.contains('offline'));
+                 ($('#only')?.checked && row.classList.contains('offline'));
       const pin=$('.p'+row.dataset.id);
       if(pin) pin.hidden=row.hidden;
       if(!row.hidden) n++;
@@ -148,7 +148,8 @@ if ($('.city')) {
     select('');
     fit();
   }
-  $('#query').oninput=$('#only').onchange=filter;
+  $('#query').oninput=filter;
+  if($('#only')) $('#only').onchange=filter;
   document.querySelectorAll('[data-zoom]').forEach(b=>{
     b.onclick=()=>Number(b.dataset.zoom) ? scale(Number(b.dataset.zoom)) : fit();
   });

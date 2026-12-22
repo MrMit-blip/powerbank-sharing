@@ -55,6 +55,11 @@ def post(c, path, status=302, **values):
 
 a,b,m = [app.test_client() for i in range(3)]
 guest = get(a, '/')
+assert 'href="/real"' in guest
+public = get(a, '/real')
+assert public.count('data-lat=') == public.count('yandex.ru/maps/org/beri_zaryad/') == 3
+assert all(x in public for x in ('Подружка', 'Мидийное место', 'Канело'))
+assert 'Свободно устройств' not in public and '/rent/' not in public and 'id="only"' not in public
 assert 'id="auth"' in guest and guest.count('class="pin ') == 5
 assert guest.count('data-lat=') == guest.count('data-lon=') == 5
 assert all(name in guest for name in ['Красная площадь','ЖД вокзал','ЮЗГУ','Бородино','Европа'])

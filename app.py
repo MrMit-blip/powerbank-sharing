@@ -494,6 +494,58 @@ def role():
     db.session.commit()
 
 
+def admin_password_window(name):
+    import tkinter as tk
+    from tkinter import ttk
+
+    root = tk.Tk()
+    root.title('Контакт · Первый запуск')
+    root.resizable(False, False)
+    frame = ttk.Frame(root, padding=24)
+    frame.pack()
+    ttk.Label(frame, text=f'Администратор · {name}', font=('Segoe UI', 15, 'bold')).pack(anchor='w')
+    ttk.Label(frame, text='От 10 символов, до 72 байт в UTF-8').pack(anchor='w', pady=(4, 10))
+    fields = []
+    for label in ('Новый пароль', 'Повторите пароль'):
+        ttk.Label(frame, text=label).pack(anchor='w')
+        entry = ttk.Entry(frame, show='•', width=36, font=('Segoe UI', 12))
+        entry.pack(fill='x', pady=(3, 10))
+        fields.append(entry)
+    visible = tk.BooleanVar(root)
+    result = None
+
+    def toggle():
+        for field in fields:
+            field.configure(show='' if visible.get() else '•')
+
+    def save(event=None):
+        nonlocal result
+        value = fields[0].get()
+        if not good_password(value):
+            message.configure(text='Проверьте длину пароля. Одних пробелов недостаточно.')
+            fields[0].focus_set()
+        elif value != fields[1].get():
+            message.configure(text='Пароли не совпадают. Проверьте оба поля.')
+            fields[1].focus_set()
+        else:
+            result = value
+            root.destroy()
+
+    ttk.Checkbutton(frame, text='Показать пароль', variable=visible, command=toggle).pack(anchor='w')
+    message = ttk.Label(frame, foreground='#a32b25', wraplength=320)
+    message.pack(anchor='w', pady=6)
+    ttk.Button(frame, text='Создать администратора', command=save).pack(fill='x', ipady=5)
+    fields[0].bind('<Return>', lambda e: fields[1].focus_set())
+    fields[1].bind('<Return>', save)
+    root.bind('<Escape>', lambda e: root.destroy())
+    fields[0].focus_set()
+    root.lift()
+    root.mainloop()
+    if result is None:
+        raise click.Abort()
+    return result
+
+
 @app.cli.command('init-admin')
 def init_admin():
     """Первый администратор создаётся только из локальной консоли."""
@@ -504,11 +556,23 @@ def init_admin():
     while User.query.filter_by(login=name).first():
         name = 'admin_' + secrets.token_hex(3)
     click.echo(f'Первый запуск. Логин администратора: {name}')
-    while True:
+    value = None
+    if os.name == 'nt' and click.get_text_stream('stdin').isatty():
+        try:
+            import tkinter
+        except ImportError:
+            click.echo('Окно недоступно. В консоли символы пароля скрыты.')
+        else:
+            try:
+                value = admin_password_window(name)
+            except tkinter.TclError:
+                click.echo('Окно недоступно. В консоли символы пароля скрыты.')
+    while value is None:
         value = click.prompt('Придумайте пароль (от 10 символов, до 72 байт)',
                              hide_input=True, confirmation_prompt='Повторите пароль')
         if good_password(value):
             break
+        value = None
         click.echo('Пароль не подходит. Используйте минимум 10 символов, не только пробелы.')
     admin_user = User(login=name, role='admin',
                       password=bcrypt.hashpw(value.encode(), bcrypt.gensalt(12)))

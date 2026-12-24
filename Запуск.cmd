@@ -1,30 +1,19 @@
 @echo off
-setlocal
-pushd "%~dp0" || exit /b 1
+setlocal DisableDelayedExpansion
 chcp 65001 >nul
-set "PYTHONUTF8=1"
-set "PYTHONPATH="
-set "PYTHONHOME="
-set "VENV_PY=.venv\Scripts\python.exe"
-if exist "%VENV_PY%" goto install
-py -3.12 -V >nul 2>&1
-if errorlevel 1 goto fallback
-py -3.12 -m venv .venv || goto fail
-goto install
-:fallback
-python -c "import sys; sys.exit(sys.version_info[:2] != (3,12))" >nul 2>&1
+if not exist "%~dp0portable\runtime\python.exe" goto missing
+pushd "%~dp0portable\runtime"
 if errorlevel 1 goto missing
-python -m venv .venv || goto fail
-:install
-echo Проверка и установка библиотек...
-"%VENV_PY%" -m pip install --disable-pip-version-check --only-binary=:all: -q -r requirements.txt || goto fail
-"%VENV_PY%" launch.py "%~1" || goto fail
+set "check="
+if /i "%~1"=="--check" set "check=--check"
+.\python.exe -I -B -X utf8 start.py --backup %check%
+set "rc=%errorlevel%"
 popd
-exit /b 0
+if "%rc%"=="0" exit /b 0
+echo Код завершения %rc%
+if not defined check pause
+exit /b 1
 :missing
-echo Установите Python 3.12 x64 с python.org и включите Add Python to PATH.
-:fail
-echo Запуск прерван. Проверьте сообщение выше и доступ к интернету.
+echo Нет доступа к portable\runtime\python.exe. Распакуйте всю папку комплекта.
 pause
-popd
 exit /b 1
